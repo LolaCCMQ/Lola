@@ -360,6 +360,9 @@
     <a class="home" href="https://equipelola.net/">← Portal</a>
     <button onclick="reloadAll()">↻ Atualizar</button>
     <button onclick="openCatalogo()">🍽️ Itens do menu</button>
+    <button onclick="openVitrine()">📸 Vitrine</button>
+    <button id="btnPedidosSite" onclick="openPedidosSite()">📥 Pedidos do site</button>
+    <button onclick="openPacotesSite()">📦 Pacotes do site</button>
     <button onclick="openLayoutLibrary()">🪑 Layouts salvos</button>
     <button onclick="exportData()">⬇ Exportar</button>
   </div>
@@ -1124,7 +1127,7 @@ function fluxoHTML(ev){
     <td class="no-print"><button class="del-row" onclick="delFluxo(${i})">×</button></td></tr>`).join('')
     :`<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:18px">Nenhum horário ainda.</td></tr>`}
   </tbody></table>
-  <div style="margin-top:10px" class="no-print"><button class="btn-ghost btn-sm" onclick="addFluxo()">+ Adicionar horário</button></div>`;
+  <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap" class="no-print"><button class="btn-ghost btn-sm" onclick="addFluxo()">+ Adicionar horário</button>${fl.length?`<button class="btn-ghost btn-sm" onclick="printFluxo()">🖨 Imprimir fluxo</button>`:''}</div>`;
 }
 function addFluxo(){const ev=getEvent(view.id);ev.fluxo=ev.fluxo||[];ev.fluxo.push({h:'',o:''});save(false);renderTab();}
 function setFluxo(i,k,v){const ev=getEvent(view.id);ev.fluxo[i][k]=v;save(false);}
@@ -1471,6 +1474,8 @@ function catFormHTML(c){
      +'<div class="field"><label>Unidade</label><input id="cf_un" value="'+esc(c.unidade||'un')+'" placeholder="un, porção…"></div>'
    +'</div>'
    +'<div class="field"><label>Preço é…</label><div style="display:flex;gap:6px"><button type="button" id="cf_pp1" class="btn-ghost btn-sm" onclick="catSetPer(true)">por pessoa (pax)</button><button type="button" id="cf_pp0" class="btn-ghost btn-sm" onclick="catSetPer(false)">por unidade</button></div><div class="intro" id="cf_pph" style="margin:6px 0 0"></div></div>'
+   +'<div class="field"><label>Descrição pro cliente <span class="hint">(opcional — aparece na 📸 Vitrine)</span></label><textarea id="cf_desc" rows="2" style="width:100%;font:inherit;padding:8px;border:1px solid var(--border);border-radius:10px">'+esc(c.descricao||'')+'</textarea></div>'
+   +'<div class="field"><label>Louça / como serve <span class="hint">(opcional)</span></label><input id="cf_louca" value="'+esc(c.louca||'')+'"></div>'
    +'<div class="field" style="margin-top:6px"><button type="button" class="btn-ghost btn-sm" onclick="catMargem70()">💰 Preço com margem 70%</button><div class="hint" id="cf_margemHint" style="margin-top:5px">usa o valor do campo Preço como custo × 1,70.</div></div>'
    +'<div class="field" id="cf_fracWrap" style="display:none;margin-top:6px"><label>Porção menor? calcula o preço a partir do prato cheio</label><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+[['Cheio',1],['Metade',0.5],['1/3',0.34]].map(function(o){return '<button type="button" class="btn-ghost btn-sm" onclick="catFrac('+o[1]+')">'+o[0]+'</button>';}).join('')+'</div></div>'
    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn-ghost" onclick="catCancelar()">Cancelar</button><button class="btn-primary" onclick="catSalvar()">Salvar item</button></div>'
@@ -1522,8 +1527,8 @@ async function catSalvar(){
   const row={nome:nome,secao:document.getElementById('cf_sec').value||null,
     per_pax:CAT_UI.per!==false,preco:Math.round((Number(document.getElementById('cf_preco').value)||0)*100)/100,
     unidade:(document.getElementById('cf_un').value||'').trim()||null,ativo:true,updated_at:new Date().toISOString()};
-  var _d=_gv('cf_desc').trim(); if(_d)row.descricao=_d;
-  var _l=_gv('cf_louca').trim(); if(_l)row.louca=_l;
+  var _d=_gv('cf_desc').trim(); row.descricao=_d||null;
+  var _l=_gv('cf_louca').trim(); row.louca=_l||null;
   try{
     if(CAT_UI.editId){
       const r=await sb.from('lola_eventos_itens').update(row).eq('id',CAT_UI.editId);if(r.error)throw r.error;
@@ -1908,6 +1913,7 @@ function openPrintDialog(){
    +'<button class="btn-primary" style="padding:11px" onclick="printCardapioCliente()">🍽️ Cardápio pro cliente</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="printProducoes()">👨‍🍳 Produções (comida + bebida)</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="printSeparacao()">📦 Separação: materiais + louças</button>'
+   +'<button class="btn-ghost" style="padding:11px" onclick="printFluxo()">🕒 Fluxo de serviço</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="printConvidados()">👥 Lista de convidados</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="openEquipePrint()">🧑‍🍳 Escala da equipe</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="printCompras()">🧾 Compras e notas</button>'
@@ -2052,6 +2058,7 @@ function buildPrintHTML(ev,withValues,sel){
   });
   if(ckHtml){h+=_pt('Checklist completo',color)+ckHtml;}
   const coz=(ev.cozbar||[]).filter(function(r){return r.hora||r.atividade||r.obs;});
+  {var _fl=fluxoOrdenado(ev); if(_fl.length&&inc('os')){h+=_pt('Fluxo de serviço',color)+fluxoTabelaPrint(_fl,false);}}
   if(coz.length&&inc('cozbar')){h+=_pt('Operacional Cozinha & Bar',color)+'<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="text-align:left;color:#8a7d7d"><th style="padding:3px">Setor</th><th>Atividade / informações</th></tr>'
     +coz.sort(function(a,b){return (a.setor||'').localeCompare(b.setor||'');}).map(function(r){return '<tr style="border-top:1px solid #eee"><td style="padding:3px;white-space:nowrap;vertical-align:top">'+esc(r.setor||'')+'</td><td style="white-space:pre-wrap">'+esc(r.atividade||'')+'</td></tr>';}).join('')+'</table>';}
   const mat=(ev.materiais||[]).filter(function(r){return r.item;});
@@ -2200,6 +2207,29 @@ function buildCompras(ev){
 function _doPrintHTML(html){document.getElementById('printArea').innerHTML=html;setTimeout(function(){window.print();},300);}
 function printCardapioCliente(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildCardapioCliente(ev));}
 function printSeparacao(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildSeparacao(ev));}
+/* Fluxo de serviço — folha avulsa (02/12/2026) */
+function fluxoOrdenado(ev){
+  return (ev.fluxo||[]).map(function(x,i){return {h:x.h||'',o:x.o||'',i:i};})
+    .filter(function(x){return x.h||String(x.o).trim();})
+    .sort(function(a,b){if(!a.h&&!b.h)return a.i-b.i;if(!a.h)return 1;if(!b.h)return -1;return a.h<b.h?-1:a.h>b.h?1:a.i-b.i;});
+}
+function fluxoTabelaPrint(fl,checar){
+  return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:#8a7d7d;border-bottom:1px solid #ddd">'
+    +(checar?'<th style="width:28px"></th>':'')+'<th style="padding:5px 4px;width:80px">Horário</th><th>O que acontece</th></tr></thead><tbody>'
+    +fl.map(function(x){return '<tr style="border-bottom:1px solid #f0f0f0;break-inside:avoid;page-break-inside:avoid">'
+      +(checar?'<td style="padding:7px 4px;font-size:15px">☐</td>':'')
+      +'<td style="padding:7px 4px;font-weight:800;white-space:nowrap">'+(x.h?esc(x.h):'—')+'</td><td style="padding:7px 4px">'+esc(x.o)+'</td></tr>';}).join('')
+    +'</tbody></table>';
+}
+function buildFluxo(ev){
+  const r=_phead(ev,'Fluxo de Serviço'),color=r.color;let body=r.h;
+  const fl=fluxoOrdenado(ev);
+  if(!fl.length) return body+'<div style="color:#8a7d7d;font-size:13px">Nenhum horário cadastrado no fluxo de serviço ainda.</div>'+_pfoot();
+  body+=_pt('Programação ('+fl.length+(fl.length>1?' horários':' horário')+')',color);
+  body+=fluxoTabelaPrint(fl,true);
+  return body+_pfoot();
+}
+function printFluxo(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildFluxo(ev));}
 function printConvidados(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildConvidados(ev));}
 function printProducoes(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildProducoes(ev));}
 function _osLinha(rotulo,valor){return '<div style="display:flex;gap:8px;padding:2px 0;font-size:12px"><span style="min-width:120px;color:#8a7d7d;font-weight:700">'+rotulo+'</span><span style="flex:1">'+valor+'</span></div>';}
@@ -3453,5 +3483,6 @@ init();
 })();
 </script>
 <div id="printArea"></div>
+<script src="/eventos/vitrine.js?v=20261108c"></script>
 </body>
 </html>
