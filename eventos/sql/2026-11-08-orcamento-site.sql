@@ -235,3 +235,5 @@ update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/even
  where id = '3df4d666-e1d0-4d88-a592-26b799a6ba04' and coalesce(foto_url,'') = '';
 update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/toast-salmao.webp'
  where id = '3be1705e-41cb-4f52-995c-2fbee75dc7ab' and coalesce(foto_url,'') = '';
+update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/cafe-passado.webp'
+ where id = 'bdf79248-1501-4d59-9b11-a38aa3dbb977' and coalesce(foto_url,'') = '';
