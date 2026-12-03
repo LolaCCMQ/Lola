@@ -227,3 +227,11 @@ update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/even
  where id = '2bc44c6d-6880-4c82-a01c-4a56bdb9242e' and coalesce(foto_url,'') = '';
 update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/croissant-presunto-queijo.webp'
  where id = 'cb3d79b1-c290-4bbc-aa74-716b1b904485' and coalesce(foto_url,'') = '';
+update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/focaccia.webp'
+ where id = '6cb8dc28-38a0-42ea-9826-763c330a1353' and coalesce(foto_url,'') = '';
+update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/suco-laranja.webp'
+ where id = '397c082f-68d2-49b5-912e-b826caa6acc6' and coalesce(foto_url,'') = '';
+update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/cha-gelado.webp'
+ where id = '3df4d666-e1d0-4d88-a592-26b799a6ba04' and coalesce(foto_url,'') = '';
+update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/toast-salmao.webp'
+ where id = '3be1705e-41cb-4f52-995c-2fbee75dc7ab' and coalesce(foto_url,'') = '';
