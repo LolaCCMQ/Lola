@@ -217,3 +217,5 @@ update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/even
  where id = '44a4123c-591e-481a-aec3-5ee4477f7ee6' and coalesce(foto_url,'') = '';
 update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/waffle-frutas.webp'
  where id = 'bf07ae35-a8fe-47c0-8843-cdfcf297a7fd' and coalesce(foto_url,'') = '';
+update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/waffle-frutas.webp'
+ where id = '0a6ad25e-e098-4a5c-bfcc-2eb12079c13a' and coalesce(foto_url,'') = '';
