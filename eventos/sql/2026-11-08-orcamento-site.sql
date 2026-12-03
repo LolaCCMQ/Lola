@@ -225,3 +225,5 @@ update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/even
  where id = 'afc1edba-cf20-4123-9221-077f0a12fa08' and coalesce(foto_url,'') = '';
 update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/ciabatta-tomate-rucula.webp'
  where id = '2bc44c6d-6880-4c82-a01c-4a56bdb9242e' and coalesce(foto_url,'') = '';
+update public.lola_eventos_itens set foto_url = 'https://lolabar.com.br/img/eventos/croissant-presunto-queijo.webp'
+ where id = 'cb3d79b1-c290-4bbc-aa74-716b1b904485' and coalesce(foto_url,'') = '';
