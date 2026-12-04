@@ -29,6 +29,16 @@ Quem mexe no estoque são as funções do banco `transf_enviar`, `transf_receber
 - **Evento:** destino "Evento (consumo)" só dá baixa. Itens do Inventário precisam ir pra uma unidade.
 - Cancelar desfaz tudo (entrada no destino e baixa na origem).
 
+## Financeiro
+No **recebimento** grava 2 linhas em `financeiro_lancamentos` (mesmo padrão do `envio_ccmq_receber`):
+origem `-valor`, destino `+valor`, categoria `transfer__entre_contas`, `fitid = 'transf:<id>'`.
+Cancelar apaga as duas. Consumo em evento não lança.
+
+## Unidades
+A quantidade vai na unidade digitada na linha; o banco converte pra unidade de custo do insumo com
+`central_conv_qtd` (a mesma do envio da Central). Se não souber converter (ex.: un → kg sem peso
+cadastrado), recusa e não grava nada. Inventário é sempre número inteiro.
+
 ## Convenções nos estoques
 - CCMQ: saída = `tipo 'baixa'`, `origem_tipo 'transferencia'`, qtd positiva (o saldo do Lola já desconta).
   Entrada = `tipo 'entrada'`, `origem_tipo 'transf_entrada'` (NÃO usar 'transferencia' na entrada: o saldo
@@ -43,4 +53,5 @@ Quem mexe no estoque são as funções do banco `transf_enviar`, `transf_receber
 
 ## Pendências
 - `lola_inv_itens` não tem custo: item de Inventário vai com valor 0, a não ser que digite.
-- Pedidos à Central continuam com o financeiro deles; o Financeiro desta tela não soma pedidos.
+- Pedidos à Central continuam com o financeiro deles; a aba Financeiro desta tela não soma pedidos.
+- As tabelas de estoque têm RLS ligada; as funções são SECURITY DEFINER (passam por cima), como o envio da Central.

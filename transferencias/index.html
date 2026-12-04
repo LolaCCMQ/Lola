@@ -191,7 +191,7 @@ function evLbl(e){return e?(e.nome||'Evento')+(e.data?' · '+DBR(e.data):''):'';
 async function carregar(){
   var r=await Promise.all([
     sb.from('lola_insumos').select('*').eq('ativo',true).order('nome',{ascending:true}),
-    sb.from('lola_catalogo_central').select('id,nome,unidade,preco_ccmq,preco_mac').eq('ativo',true),
+    sb.from('lola_catalogo_central').select('id,nome,unidade,preco_ccmq,preco_mac,preproducao_id').eq('ativo',true),
     sb.from('lola_inv_itens').select('id,nome,categoria,unidade,rastreio,qtd,ativo,marca,modelo').neq('ativo',false).order('nome',{ascending:true}),
     sb.from('lola_transferencias').select('*,lola_transferencias_itens(*)').neq('status','rascunho').order('numero',{ascending:false}).limit(400),
     sb.from('lola_eventos').select('id,nome,data,local,pax,menu,materiais,status').eq('arquivado',false).order('data',{ascending:true,nullsFirst:false})
@@ -209,7 +209,7 @@ async function recarregar(){ await carregar(); render(); }
 function sugValor(ins,origem,destino,evLocal){
   var custo=Number(ins&&ins.custo_por_unidade)||0;
   if(origem==='central'&&ins){
-    var c=CAT.find(function(x){return norm(x.nome)===norm(ins.nome);});
+    var c=(ins.preproducao_id&&CAT.find(function(x){return x.preproducao_id===ins.preproducao_id;}))||CAT.find(function(x){return norm(x.nome)===norm(ins.nome);});
     if(c){ var alvo=destino==='evento'?(evLocal==='mac'?'mac':'ccmq'):destino;
       var p=alvo==='mac'?Number(c.preco_mac):Number(c.preco_ccmq);
       if(p>0) return {v:p,fonte:'preço Central'+(c.unidade&&ins.unidade_custo&&norm(c.unidade)!==norm(ins.unidade_custo)?' (por '+c.unidade+'!)':'')}; }
@@ -333,13 +333,18 @@ function pintaLinhas(){
     var erro=(l.tipo==='inventario'&&(!l.inv_item_id||(!l.individual&&num(l.qtd)>l.disp)||NV.destino==='evento'));
     var sub=(l.tipo==='insumo'?esc(l.categoria)+' · '+esc(l.fonte):l.tipo==='inventario'?(l.inv_item_id?(l.individual?'equipamento (vai inteiro)':Q(l.disp)+' disponível em '+esc(uLbl(NV.origem))):'não existe no Inventário de '+esc(uLbl(NV.origem)))+(NV.destino==='evento'?' · escolha uma unidade de destino':''):'só registro');
     return '<div class="linha'+(erro?' erro':'')+'"><div class="nm"><span class="tag t-'+l.tipo+'">'+esc(l.tipo==='inventario'?(INV_CATS[l.categoria]||'inventário'):l.tipo)+'</span> '+esc(l.nome)+(l.evento_ref?' <i class="ph-duotone ph-calendar-dots" title="vinculado ao evento" style="color:var(--u-evento)"></i>':'')+'<small>'+sub+'</small></div>'
-      +'<input type="number" step="0.001" inputmode="decimal" placeholder="qtd" value="'+esc(l.qtd)+'"'+(l.individual?' disabled':'')+' oninput="NV.linhas['+k+'].qtd=this.value;pintaTot()" onchange="pintaLinhas()">'
-      +'<input type="text" value="'+esc(l.unidade)+'" placeholder="un" oninput="NV.linhas['+k+'].unidade=this.value"'+(l.tipo==='insumo'?' title="mesma unidade do custo do insumo"':'')+'>'
+      +'<input type="number" step="'+(l.tipo==='inventario'?'1':'0.001')+'" inputmode="decimal" placeholder="qtd" value="'+esc(l.qtd)+'"'+(l.individual?' disabled':'')+' oninput="NV.linhas['+k+'].qtd=this.value;pintaTot()" onchange="pintaLinhas()">'
+      +'<input type="text" value="'+esc(l.unidade)+'" placeholder="un" onchange="trocaUn('+k+',this.value)"'+(l.tipo==='insumo'?' title="mesma unidade do custo do insumo"':'')+'>'
       +'<input type="number" step="0.01" inputmode="decimal" title="valor unitário (R$)" placeholder="R$/un" value="'+esc(l.valor_unit==null?'':Math.round(l.valor_unit*10000)/10000)+'" oninput="NV.linhas['+k+'].valor_unit=num(this.value);NV.linhas['+k+'].valorManual=true;NV.linhas['+k+'].fonte=\'valor digitado\';pintaTot()">'
       +'<button class="x" title="tirar" onclick="NV.linhas.splice('+k+',1);pintaLinhas()">×</button></div>';
   }).join('');
   pintaTot();
 }
+/* troca de unidade na linha: reescala o R$/un (kg↔g, L↔ml). O banco converte a quantidade
+   pra unidade de custo do insumo; se não souber converter (ex.: un→kg sem peso), avisa e não grava. */
+function fatorUn(a,b){a=norm(a);b=norm(b);var L={'l':'l','lt':'l','litro':'l','litros':'l'};a=L[a]||a;b=L[b]||b;if(a===b)return 1;
+  var t={'g>kg':1/1000,'kg>g':1000,'ml>l':1/1000,'l>ml':1000};return t[a+'>'+b]||null;}
+function trocaUn(k,v){var l=NV.linhas[k];var f=fatorUn(v,l.unidade);if(l.tipo==='insumo'&&!l.valorManual&&f&&l.valor_unit!=null)l.valor_unit=l.valor_unit*f;l.unidade=v;pintaLinhas();}
 function totNV(){return NV.linhas.reduce(function(s,l){return s+(num(l.qtd)||0)*(Number(l.valor_unit)||0);},0);}
 function pintaTot(){var t=document.getElementById('tot');if(!t)return;t.innerHTML='<span>'+NV.linhas.length+' item(ns) · valor que '+esc(NV.destino==='evento'?'o evento consome':uLbl(NV.destino)+' recebe')+'</span><b>'+R(totNV())+'</b>';}
 
@@ -351,6 +356,7 @@ async function enviar(){
     if(l.tipo==='inventario'){
       if(NV.destino==='evento'){toast('“'+l.nome+'” é do Inventário: escolha a unidade de destino.');return;}
       if(!l.inv_item_id){toast('“'+l.nome+'” não está no Inventário de '+uLbl(NV.origem)+'.');return;}
+      if(q!==Math.floor(q)){toast('Inventário é em unidades inteiras (“'+l.nome+'”).');return;}
       if(!l.individual&&q>l.disp){toast('Só tem '+Q(l.disp)+' de “'+l.nome+'” em '+uLbl(NV.origem)+'.');return;}
     }
   }
@@ -363,7 +369,7 @@ async function enviar(){
     if(h.error) throw h.error; id=h.data.id;
     var rows=NV.linhas.map(function(l,k){return {transf_id:id,ordem:k,tipo:l.tipo,categoria:l.categoria||null,insumo_id:l.tipo==='insumo'?l.insumo_id:null,
       inv_item_id:l.tipo==='inventario'?String(l.inv_item_id):null,nome:l.nome,unidade:l.unidade||null,qtd_enviada:num(l.qtd),
-      custo_unit:l.custo_unit!=null?l.custo_unit:null,valor_unit:Number(l.valor_unit)||0,evento_ref:l.evento_ref||null};});
+      custo_unit:null,valor_unit:Number(l.valor_unit)||0,evento_ref:l.evento_ref||null};});
     var ri=await sb.from('lola_transferencias_itens').insert(rows); if(ri.error) throw ri.error;
     var rp=await sb.rpc('transf_enviar',{p_id:id,p_quem:quem}); if(rp.error) throw rp.error;
     toast('Transferência #'+h.data.numero+(NV.fluxo==='direto'||NV.destino==='evento'?' feita ✓':' enviada ✓ — aguardando '+uLbl(NV.destino)));
