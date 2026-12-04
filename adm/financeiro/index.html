@@ -2905,6 +2905,33 @@ function bbParseProdutosPlanilha(rows, nomeArquivo){
   return {tipo:'produtos', data, unidade, itens, erros:[]};
 }
 
+// Excel "vendadeprodutos" do Bitbar: uma linha por produto, coluna "periodo" (ex.: "01/10/26 ate 31/10/26")
+function bbParseExcelBitbar(rows){
+  const norm=v=>String(v==null?'':v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+  const hi=rows.findIndex(r=>r.some(c=>norm(c)==='periodo')&&r.some(c=>norm(c)==='descricao')&&r.some(c=>norm(c)==='qtde'));
+  if(hi<0) return null;
+  const H={}; rows[hi].forEach((c,i)=>{ const k=norm(c); if(k&&H[k]==null) H[k]=i; });
+  const need=['periodo','produto','descricao','qtde']; const falta=need.filter(k=>H[k]==null);
+  if(falta.length) throw new Error('faltam colunas na planilha: '+falta.join(', '));
+  const num=v=>{ if(v==null||v==='') return 0; if(typeof v==='number') return v; const s=String(v).trim(); return s.includes(',')?parseFloat(s.replace(/\./g,'').replace(',','.')):parseFloat(s)||0; };
+  const pd=s=>{ const m=String(s).match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/g); if(!m) return null; return m.map(x=>{ const [d,mm,y]=x.split('/'); return (y.length===2?'20'+y:y)+'-'+mm.padStart(2,'0')+'-'+d.padStart(2,'0'); }); };
+  const blocos={};
+  for(const r of rows.slice(hi+1)){
+    const cod=parseInt(String(r[H.produto]==null?'':r[H.produto]).trim(),10); if(!cod||isNaN(cod)) continue;
+    const per=pd(r[H.periodo]); if(!per) continue; const ini=per[0], fim=per[per.length-1];
+    const q=num(r[H.qtde]), pv=H.valorvenda!=null?num(r[H.valorvenda]):(H.valorprod!=null?num(r[H.valorprod]):0);
+    const cort=H.cortesia!=null?num(r[H.cortesia]):0, canc=H.cancelados!=null?num(r[H.cancelados]):0;
+    if(!q && !cort && !canc) continue;                 // produto sem movimento no período
+    const k=ini+'|'+fim; (blocos[k]=blocos[k]||{ini,fim,itens:[]}).itens.push({
+      cod, produto:String(r[H.descricao]||'').trim(),
+      grupo:(H.grupocod!=null&&r[H.grupocod]!=null?r[H.grupocod]+' - ':'')+String(H.grupodesc!=null?(r[H.grupodesc]||''):'').trim(),
+      qtde:q, valor:+(q*pv).toFixed(2), qtde_cortesia:cort, qtde_cancelada:canc,
+      custo_total:H.custototal!=null?num(r[H.custototal]):null });
+  }
+  const lista=Object.values(blocos); if(!lista.length) throw new Error('não encontrei produtos com venda na planilha');
+  return lista;
+}
+
 let _xlsxP=null;
 function bbLoadXlsx(){ if(window.XLSX) return Promise.resolve(window.XLSX); if(_xlsxP) return _xlsxP;
   _xlsxP=new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -2925,7 +2952,7 @@ async function bbCobertura(){
   const ini=$('#cruzIni').value, fim=$('#cruzFim').value; if(!ini||!fim){ el.textContent='—'; return; }
   try{ const r=await api('rpc/bitbar_dias_sem_produto',{method:'POST',body:JSON.stringify({p_unidade:'CCMQ',p_ini:ini,p_fim:fim})});
     const falt=(r&&r.sem_produto)||[];
-    el.innerHTML = `${r.com_produto||0} de ${r.dias_venda||0} dias do período têm os produtos importados.` +
+    el.innerHTML = `${r.com_produto||0} de ${r.dias_venda||0} dias do período têm os produtos importados`+((r.meses&&r.meses.length)?` (mês inteiro pelo Excel: ${r.meses.join(', ')})`:'')+'.' +
       (falt.length?` <span style="color:var(--amber)">Faltam: ${falt.slice(0,25).map(bbDataBR).join(', ')}${falt.length>25?' …':''}</span>`:' <span style="color:var(--pos)">Período completo ✓</span>');
   }catch(e){ el.textContent='Não consegui verificar os dias: '+String(e.message||e).slice(0,120); } }
 async function bbImportar(files){
@@ -2946,7 +2973,21 @@ async function bbImportar(files){
       if(/\.(xlsx|xls|csv)$/i.test(f.name)){
         const X=await bbLoadXlsx(); const wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
         const rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null});
-        const r=bbParseProdutosPlanilha(rows,f.name); r.fonte='upload-excel'; msg=await salvarProdutos(r,f.name);
+        const blocos=bbParseExcelBitbar(rows);
+        if(blocos){ const ms=[];
+          for(const b of blocos){
+            if(b.ini===b.fim){
+              const res=await api('rpc/bitbar_importar_produtos',{method:'POST',body:JSON.stringify({p_data:b.ini,p_unidade:'CCMQ',p_itens:b.itens,p_fonte:'upload-excel'})});
+              ms.push(`✓ <b>Produtos ${bbDataBR(b.ini)}</b>: ${b.itens.length} produtos, ${brl(res.total_produtos||0)}`);
+            } else {
+              const res=await api('rpc/bitbar_importar_periodo',{method:'POST',body:JSON.stringify({p_unidade:'CCMQ',p_ini:b.ini,p_fim:b.fim,p_itens:b.itens,p_fonte:'upload-excel'})});
+              const dif=res.venda_dias?Math.abs((res.total_produtos||0)-res.venda_dias)/res.venda_dias:null;
+              ms.push(`✓ <b>Produtos de ${bbDataBR(b.ini)} a ${bbDataBR(b.fim)}</b>: ${res.produtos} produtos, ${brl(res.total_produtos||0)}`+
+                (res.venda_dias?` · o “Venda Diária” do período soma ${brl(res.venda_dias)} (${res.dias_com_venda} dias)`+(dif>0.02?' <span style="color:var(--amber)">— diferença acima de 2%, confira se falta subir algum dia do Venda Diária</span>':' — bate ✓'):' · <span style="color:var(--amber)">suba também o PDF “Venda Diária” desse mês</span>'));
+            }
+          }
+          msg=ms.join('<br>');
+        } else { const r=bbParseProdutosPlanilha(rows,f.name); r.fonte='upload-excel'; msg=await salvarProdutos(r,f.name); }
       } else {
         const lib=await bbLoadPdfJs(); const pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
         const lsx=await bbLinhasPdf(pdf); const txt=lsx.slice(0,6).map(l=>l.map(i=>i.s).join(' ')).join(' ');
