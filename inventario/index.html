@@ -113,8 +113,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--vinho)}
     <button class="hdr-ic" onclick="voltarMenu()" title="Menu"><i class="ph-duotone ph-caret-left"></i></button>
     <div class="hdr-tit">
       <h1>Inventário</h1>
-      <div class="hdr-sub" id="hdrSub">louças · utensílios · equipamentos</div>
+      <div class="hdr-sub" id="hdrSub">louças · utensílios · equipamentos · mobiliário</div>
     </div>
+    <button class="hdr-ic" onclick="abrirTransf()" title="Transferências entre unidades"><i class="ph-duotone ph-arrows-left-right"></i></button>
     <button class="hdr-ic" onclick="focarBusca()" title="Buscar"><i class="ph-duotone ph-magnifying-glass"></i></button>
   </div>
 
@@ -131,6 +132,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--vinho)}
 <div class="ov" id="ovForm" onclick="if(event.target===this)fecharOv('ovForm')"><div class="sheet" id="formBody"></div></div>
 <div class="ov" id="ovAcao" onclick="if(event.target===this)fecharOv('ovAcao')"><div class="sheet" id="acaoBody" style="max-width:420px"></div></div>
 <div class="ov" id="ovFoto" onclick="fecharOv('ovFoto')"><img id="ovFotoImg" src="" alt=""></div>
+<!-- 04/12/2026: Transferências (app /transferencias/ filtrado no Inventário) -->
+<div id="ovTransf" style="position:fixed;inset:0;z-index:150;background:var(--cream);display:none;flex-direction:column">
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--fio)"><button class="hdr-ic" onclick="fecharTransf()" title="Voltar ao Inventário"><i class="ph-duotone ph-caret-left"></i></button><b style="font-family:'Fraunces',serif;color:var(--vinho);font-size:1.1rem">Transferências entre unidades</b></div>
+  <iframe id="transfFrameInv" title="Transferências" style="flex:1;border:0;width:100%"></iframe>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -139,7 +145,7 @@ var SB_KEY="sb_publishable_VMJzYe1AwL9zEoFs-ljUIw_OOkDpqhy";
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
 
 var UNIDADES=['Lola CCMQ','Lola MAC','Cozinha Central'];
-var CATS=[{k:'louca',nome:'Louças',cor:'#9A6B1E'},{k:'utensilio',nome:'Utensílios',cor:'#4858A8'},{k:'equipamento',nome:'Equipamentos',cor:'#0F766E'}];
+var CATS=[{k:'louca',nome:'Louças',cor:'#9A6B1E'},{k:'utensilio',nome:'Utensílios',cor:'#4858A8'},{k:'equipamento',nome:'Equipamentos',cor:'#0F766E'},{k:'mobiliario',nome:'Mobiliário',cor:'#8A4A22'}]; /* 04/12/2026: mobiliário (rodar transferencias/sql/2026-12-04-transferencias.sql libera a categoria no banco) */
 var ITENS=[], FUNI='', FCAT='';
 /* _fichaKey: item aberto na ficha. 'g:'+chave-de-grupo p/ louça/utensílio · 'eq:'+id p/ equipamento */
 var _fichaKey=null;
@@ -161,6 +167,8 @@ function uniIdx(u){var k=UNIDADES.indexOf(u);return k<0?99:k;}
 function catObj(k){return CATS.find(function(c){return c.k===k;})||{k:k,nome:k,cor:'#8A7A72'};}
 function logAtv(acao,item,detalhe){try{sb.from('lola_atividades').insert({quem:meuNome()||null,acao:acao,alvo_tipo:'inventario',alvo_id:null,alvo_titulo:String(item&&item.nome||'').slice(0,120),detalhe:detalhe||null}).then(function(){},function(){});}catch(e){}}
 function regMov(itemId,tipo,qtd,origem,destino,motivo){return sb.from('lola_inv_mov').insert({item_id:itemId,tipo:tipo,quantidade:qtd||null,origem:origem||null,destino:destino||null,motivo:motivo||null,quem:meuNome()||null});}
+function abrirTransf(){var f=document.getElementById('transfFrameInv');var u={'Lola CCMQ':'ccmq','Lola MAC':'mac','Cozinha Central':'central'}[FUNI]||'';f.src='/transferencias/?embed=1&tipo=inventario'+(u?'&unidade='+u:'')+'&t='+Date.now();document.getElementById('ovTransf').style.display='flex';}
+function fecharTransf(){document.getElementById('ovTransf').style.display='none';document.getElementById('transfFrameInv').src='about:blank';load();}
 function getRow(id){return ITENS.find(function(x){return x.id===id;});}
 
 async function load(){

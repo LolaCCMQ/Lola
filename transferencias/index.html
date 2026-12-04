@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transferências · Equipe Lola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!--
+  TRANSFERÊNCIAS DE ESTOQUE · 04/12/2026
+  Físico + financeiro entre Cozinha Central, Lola CCMQ e Lola MAC (e saída pra consumo em evento).
+  Insumos (bebidas, alimentos, produções da Central) e Inventário (louças, utensílios,
+  equipamentos, mobiliário). O estoque é mexido pelas funções do banco
+  (transf_enviar / transf_receber / transf_cancelar — transferencias/sql/2026-12-04-transferencias.sql),
+  tudo-ou-nada: se um item falhar, nada é gravado.
+  Parâmetros de URL:  ?embed=1  ?evento=<id do lola_eventos>  ?tipo=inventario  ?unidade=central|ccmq|mac
+-->
+<style>
+:root{
+  --cream:#FBF7F1; --card:#FFFFFF; --border:#ECE3D9; --fio:#EFE6DC;
+  --vinho:#A82A2A; --vinho-deep:#7E1E1F;
+  --ink:#2A1A17; --ink2:#5A463E; --muted:#8A7A72; --rotulo:#B79A8E;
+  --ok:#2C7A4B; --ok-bg:#E6F3EA; --warn:#9A6B1E; --warn-bg:#FBF0DD; --alerta:#B5302E; --alerta-bg:#FBEAE7;
+  --u-central:#2C5AA0; --u-ccmq:#C0392B; --u-mac:#2C7A4B; --u-evento:#9A6B1E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Hanken Grotesk',sans-serif;background:var(--cream);color:var(--ink);font-size:15px;min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:.92rem;color:var(--ink);background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;outline:0;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--vinho)}
+.wrap{max-width:1020px;margin:0 auto;padding:0 14px 70px}
+.hdr{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--fio)}
+.hdr-ic{width:40px;height:40px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--border);color:var(--vinho);border-radius:13px;font-size:1.15rem}
+.hdr-tit{flex:1;min-width:0}
+.hdr-tit h1{font-family:'Fraunces',serif;font-weight:600;font-size:1.25rem;color:var(--vinho);line-height:1.15}
+.hdr-sub{font-size:.7rem;font-weight:600;color:var(--muted);margin-top:1px}
+body.embed .hdr-voltar{display:none}
+.pills{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pills::-webkit-scrollbar{display:none}
+.pill{flex:0 0 auto;font-size:.78rem;font-weight:600;padding:8px 13px;border-radius:10px;border:1px solid var(--border);background:#fff;color:var(--ink2);white-space:nowrap;min-height:38px;display:inline-flex;align-items:center;gap:6px}
+.pill.on{background:var(--vinho);color:#fff;border-color:var(--vinho)}
+.pill .n{background:var(--vinho);color:#fff;border-radius:20px;padding:0 7px;font-size:.68rem}
+.pill.on .n{background:#fff;color:var(--vinho)}
+.box{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px;margin-top:12px}
+.lab{font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--rotulo);font-weight:700;margin:12px 0 6px}
+.lab:first-child{margin-top:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:620px){.grid2{grid-template-columns:1fr}}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1.5px solid var(--border);background:#fff;color:var(--ink2);border-radius:11px;padding:9px 14px;font-size:.84rem;font-weight:700;min-height:42px}
+.seg button.on{color:#fff;border-color:var(--c,var(--vinho));background:var(--c,var(--vinho))}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+.hint{font-size:.74rem;color:var(--muted);margin-top:6px;line-height:1.45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:.85rem;border-radius:13px;border:1px solid var(--border);background:#fff;color:var(--ink2);padding:0 16px;min-height:44px}
+.btn-primary{background:var(--vinho);color:#fff;border-color:var(--vinho)}
+.btn-primary:hover{background:var(--vinho-deep)}
+.btn-primary:disabled{opacity:.5}
+.btn-sm{min-height:36px;font-size:.78rem;padding:0 12px}
+.btn-danger{color:var(--alerta);border-color:#F0C8C0}
+.btn-block{width:100%}
+.sug{margin-top:6px;display:flex;flex-direction:column;gap:4px;max-height:280px;overflow:auto}
+.sug button{display:flex;align-items:center;gap:8px;text-align:left;background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 11px;font-size:.86rem}
+.sug button:hover{border-color:var(--vinho)}
+.sug small{color:var(--muted);font-size:.72rem;margin-left:auto;white-space:nowrap}
+.tag{font-size:.62rem;font-weight:800;padding:2px 7px;border-radius:8px;text-transform:uppercase;letter-spacing:.04em;flex-shrink:0}
+.t-insumo{background:#F7F0DD;color:#8A6D2D}.t-inventario{background:#E2F0EC;color:#2C7A6B}.t-avulso{background:#EFE6DC;color:#8A7A72}
+.linhas{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.linha{border:1px solid var(--border);border-radius:12px;padding:10px 11px;display:grid;grid-template-columns:1fr 92px 70px 104px 30px;gap:8px;align-items:center}
+.linha.erro{border-color:#F0C8C0;background:var(--alerta-bg)}
+.linha .nm{font-weight:700;font-size:.88rem;line-height:1.25;min-width:0}
+.linha .nm small{display:block;font-weight:500;color:var(--muted);font-size:.72rem;margin-top:2px}
+.linha input{padding:8px 9px;font-size:.86rem}
+.linha .x{border:0;background:none;color:var(--muted);font-size:1.2rem}
+@media(max-width:620px){.linha{grid-template-columns:1fr 1fr 1fr 30px}.linha .nm{grid-column:1/-1}}
+.tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);font-size:.86rem;color:var(--ink2)}
+.tot b{font-family:'Fraunces',serif;color:var(--vinho);font-size:1.2rem}
+.card{background:#fff;border:1px solid var(--border);border-left:4px solid var(--c,var(--border));border-radius:13px;padding:11px 13px;margin-top:8px;cursor:pointer;width:100%;text-align:left;display:block}
+.card .l1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card .num{font-family:'Fraunces',serif;font-weight:600;color:var(--vinho)}
+.card .rota{font-weight:700;font-size:.9rem}
+.card .l2{font-size:.76rem;color:var(--muted);margin-top:4px;line-height:1.4}
+.st{margin-left:auto;font-size:.68rem;font-weight:800;padding:3px 10px;border-radius:20px}
+.st-enviado{background:var(--warn-bg);color:var(--warn)}.st-recebido{background:var(--ok-bg);color:var(--ok)}.st-cancelado{background:#EFE6DC;color:var(--muted);text-decoration:line-through}.st-rascunho{background:#EFE6DC;color:var(--muted)}
+.uc{font-weight:800}
+.empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:.9rem}
+.grouphdr{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--rotulo);font-weight:700;margin:18px 2px 4px}
+.evbanner{display:flex;align-items:center;gap:10px;background:#FBEDE3;border:1px solid #F0D5C2;border-radius:13px;padding:10px 13px;margin-top:12px;font-size:.84rem;color:#8A4A22}
+.evbanner b{color:#6E3614}
+table.t{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:6px}
+table.t th{font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--rotulo);text-align:left;padding:6px 6px;border-bottom:1px solid var(--fio)}
+table.t td{padding:8px 6px;border-bottom:1px solid var(--fio);vertical-align:middle}
+table.t .r{text-align:right;white-space:nowrap}
+table.t input[type=number]{width:92px;padding:6px 8px}
+.evitens tr.ja td{opacity:.55}
+.evitens td.ck{width:30px}
+.evitens input[type=checkbox]{width:18px;height:18px}
+.evitens select{padding:6px 8px;font-size:.8rem}
+.ov{position:fixed;inset:0;background:rgba(42,26,23,.45);display:none;align-items:flex-end;justify-content:center;z-index:100}
+.ov.show{display:flex}
+@media(min-width:700px){.ov{align-items:center}}
+.sheet{background:var(--cream);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px 22px}
+@media(min-width:700px){.sheet{border-radius:20px}}
+.sheet h2{font-family:'Fraunces',serif;font-weight:600;color:var(--vinho);font-size:1.2rem}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.div{color:var(--alerta);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.kpi{background:#fff;border:1px solid var(--border);border-top:3px solid var(--c);border-radius:13px;padding:10px 12px}
+.kpi b{display:block;font-family:'Fraunces',serif;font-size:1.05rem;color:var(--c)}
+.kpi span{font-size:.7rem;color:var(--ink2);font-weight:600}
+.kpi small{display:block;font-size:.7rem;color:var(--muted);margin-top:3px}
+@media(max-width:620px){.kpis{grid-template-columns:1fr}}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;font-size:.85rem;font-weight:600;padding:11px 18px;border-radius:13px;z-index:200;opacity:0;transition:.25s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media print{
+  body{background:#fff} .wrap,.acts,#toast{display:none!important}
+  .ov{position:static;display:block!important;background:none} .sheet{max-height:none;overflow:visible;box-shadow:none;background:#fff}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <button class="hdr-ic hdr-voltar" onclick="voltarMenu()" title="Menu"><i class="ph-duotone ph-caret-left"></i></button>
+    <div class="hdr-tit">
+      <h1>Transferências</h1>
+      <div class="hdr-sub" id="hdrSub">Central · Lola CCMQ · Lola MAC — estoque físico e financeiro</div>
+    </div>
+    <button class="hdr-ic" onclick="recarregar()" title="Atualizar"><i class="ph-duotone ph-arrows-clockwise"></i></button>
+  </div>
+  <div id="evBanner"></div>
+  <div class="pills" id="tabs"></div>
+  <div id="main"><div class="empty">Carregando…</div></div>
+</div>
+<div class="ov" id="ov" onclick="if(event.target===this)fecharOv()"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+
+<script>
+var SB_URL="https://mvjbsdpfjhywhaonvpfl.supabase.co";
+var SB_KEY="sb_publishable_VMJzYe1AwL9zEoFs-ljUIw_OOkDpqhy";
+var sb=window.supabase.createClient(SB_URL,SB_KEY);
+var QP=new URLSearchParams(location.search);
+var EMBED=QP.get('embed')==='1';
+var P_EVENTO=QP.get('evento')||'';
+var P_TIPO=QP.get('tipo')||'';            // 'inventario' quando aberto pelo Inventário
+var P_UNI=QP.get('unidade')||'';
+if(EMBED) document.body.classList.add('embed');
+
+var U={
+  central:{l:'Central',  inv:'Cozinha Central', c:'var(--u-central)'},
+  ccmq:   {l:'Lola CCMQ',inv:'Lola CCMQ',       c:'var(--u-ccmq)'},
+  mac:    {l:'Lola MAC', inv:'Lola MAC',        c:'var(--u-mac)'},
+  evento: {l:'Evento (consumo)', inv:null,      c:'var(--u-evento)'}
+};
+var UNIS=['central','ccmq','mac'];
+var MOTIVOS=[['reposicao','Reposição'],['evento','Evento'],['emprestimo','Empréstimo'],['devolucao','Devolução'],['ajuste','Ajuste / correção'],['outro','Outro']];
+var INV_CATS={louca:'Louça',utensilio:'Utensílio',equipamento:'Equipamento',mobiliario:'Mobiliário'};
+
+var INS=[], CAT=[], INV=[], TR=[], EVS=[], SEM_TABELA=false;
+var TAB=P_EVENTO?'evento':(P_TIPO==='inventario'?'transito':'nova');
+var FUNI=P_UNI||'';
+var NV=null;           // formulário da nova transferência
+var _busca='';
+
+/* ---------- utilidades ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function norm(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();}
+function R(v){return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function Q(v){var n=Number(v)||0;return n.toLocaleString('pt-BR',{maximumFractionDigits:3});}
+function num(v){if(v==null||v==='')return null;var n=parseFloat(String(v).replace(',','.'));return isNaN(n)?null:n;}
+function DBR(d){if(!d)return '';var p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:d;}
+function hoje(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10);}
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('show');},2800);}
+function voltarMenu(){try{var pp=window.parent;if(pp&&pp!==window){pp.postMessage({lola:'voltar-menu'},'*');return;}}catch(e){} try{history.back();}catch(e2){}}
+function meuNome(){
+  try{var pp=window.parent;if(pp&&pp!==window&&pp.__portalUser&&pp.__portalUser.name)return pp.__portalUser.name;}catch(e){}
+  try{var s=JSON.parse(localStorage.getItem('lola_session')||'null');if(s&&(s.nome||s.name))return s.nome||s.name;}catch(e){}
+  try{return localStorage.getItem('reg_quem_sou')||'';}catch(e){}return '';
+}
+function uLbl(k){return (U[k]||{}).l||k||'—';}
+function uSpan(k){return '<span class="uc" style="color:'+((U[k]||{}).c||'inherit')+'">'+esc(uLbl(k))+'</span>';}
+function motivoLbl(k){var m=MOTIVOS.find(function(x){return x[0]===k;});return m?m[1]:(k||'');}
+function errMsg(e){return (e&&(e.message||e.details||e.hint))||String(e);}
+function evById(id){return EVS.find(function(e){return e.id===id;});}
+function evLbl(e){return e?(e.nome||'Evento')+(e.data?' · '+DBR(e.data):''):'';}
+
+/* ---------- carga ---------- */
+async function carregar(){
+  var r=await Promise.all([
+    sb.from('lola_insumos').select('*').eq('ativo',true).order('nome',{ascending:true}),
+    sb.from('lola_catalogo_central').select('id,nome,unidade,preco_ccmq,preco_mac').eq('ativo',true),
+    sb.from('lola_inv_itens').select('id,nome,categoria,unidade,rastreio,qtd,ativo,marca,modelo').neq('ativo',false).order('nome',{ascending:true}),
+    sb.from('lola_transferencias').select('*,lola_transferencias_itens(*)').neq('status','rascunho').order('numero',{ascending:false}).limit(400),
+    sb.from('lola_eventos').select('id,nome,data,local,pax,menu,materiais,status').eq('arquivado',false).order('data',{ascending:true,nullsFirst:false})
+  ]);
+  INS=(r[0].data||[]); CAT=(r[1].data||[]); INV=(r[2].data||[]); EVS=(r[4].data||[]).filter(function(e){return e.status!=='cancelado';});
+  if(r[3].error){ SEM_TABELA=/lola_transferencias/.test(r[3].error.message||'')||r[3].error.code==='42P01'||r[3].error.code==='PGRST205'; TR=[]; if(!SEM_TABELA) toast('Erro: '+errMsg(r[3].error)); }
+  else { SEM_TABELA=false; TR=r[3].data||[]; TR.forEach(function(t){ t.itens=(t.lola_transferencias_itens||[]).sort(function(a,b){return (a.ordem||0)-(b.ordem||0);}); }); }
+}
+async function recarregar(){ await carregar(); render(); }
+
+/* ---------- valor da transferência (regra combinada em 04/12/2026) ----------
+   Saindo da Central → preço de venda da Central (catálogo: preço CCMQ ou preço MAC conforme o destino;
+   pra evento usa o preço da unidade do evento, CCMQ por padrão). Entre Lola CCMQ e MAC → custo.
+   Sempre dá pra corrigir o valor na linha antes de enviar. */
+function sugValor(ins,origem,destino,evLocal){
+  var custo=Number(ins&&ins.custo_por_unidade)||0;
+  if(origem==='central'&&ins){
+    var c=CAT.find(function(x){return norm(x.nome)===norm(ins.nome);});
+    if(c){ var alvo=destino==='evento'?(evLocal==='mac'?'mac':'ccmq'):destino;
+      var p=alvo==='mac'?Number(c.preco_mac):Number(c.preco_ccmq);
+      if(p>0) return {v:p,fonte:'preço Central'+(c.unidade&&ins.unidade_custo&&norm(c.unidade)!==norm(ins.unidade_custo)?' (por '+c.unidade+'!)':'')}; }
+  }
+  return {v:custo,fonte:custo?'custo':'sem custo cadastrado'};
+}
+
+/* ---------- tabs ---------- */
+function abertas(){return TR.filter(function(t){return t.status==='enviado';});}
+function renderTabs(){
+  var nTr=abertas().filter(filtroUni).length;
+  var tabs=[['nova','ph-plus','Nova']];
+  if(P_EVENTO) tabs.unshift(['evento','ph-calendar-dots','Itens do evento']);
+  tabs.push(['transito','ph-truck','A receber',nTr],['hist','ph-clock-counter-clockwise','Histórico'],['fin','ph-currency-circle-dollar','Financeiro']);
+  var h=tabs.map(function(t){return '<button class="pill'+(TAB===t[0]?' on':'')+'" onclick="irTab(\''+t[0]+'\')"><i class="ph-duotone '+t[1]+'"></i>'+t[2]+(t[3]?' <span class="n">'+t[3]+'</span>':'')+'</button>';}).join('');
+  if(TAB!=='nova'&&TAB!=='evento'){
+    h+='<span style="flex:0 0 10px"></span>'+[['','Todas']].concat(UNIS.map(function(u){return [u,uLbl(u)];})).map(function(u){
+      return '<button class="pill'+(FUNI===u[0]?' on':'')+'" onclick="FUNI=\''+u[0]+'\';render()">'+esc(u[1])+'</button>';}).join('');
+  }
+  document.getElementById('tabs').innerHTML=h;
+}
+function irTab(t){TAB=t;render();window.scrollTo(0,0);}
+function filtroUni(t){return !FUNI||t.origem===FUNI||t.destino===FUNI;}
+
+function render(){
+  var ev=P_EVENTO?evById(P_EVENTO):null;
+  document.getElementById('evBanner').innerHTML=P_EVENTO?('<div class="evbanner"><i class="ph-duotone ph-calendar-dots" style="font-size:1.3rem"></i><div>Transferências do evento <b>'+esc(ev?evLbl(ev):'(evento não encontrado ou arquivado)')+'</b>'+(ev&&ev.local?' · '+esc(uLbl(ev.local)||ev.local):'')+'</div></div>'):'';
+  renderTabs();
+  var m=document.getElementById('main');
+  if(SEM_TABELA){ m.innerHTML='<div class="box"><b>Falta rodar o SQL.</b><div class="hint">As tabelas de transferência ainda não existem no banco. Rode <code>transferencias/sql/2026-12-04-transferencias.sql</code> no SQL Editor do Supabase (projeto Reunião de Liderança) e atualize esta tela.</div></div>'; return; }
+  if(TAB==='nova') return renderNova(m);
+  if(TAB==='evento') return renderEvento(m);
+  if(TAB==='fin') return renderFin(m);
+  return renderLista(m);
+}
+
+/* =============================== NOVA =============================== */
+function novoForm(){
+  var ev=P_EVENTO?evById(P_EVENTO):null;
+  var orig=(P_UNI&&UNIS.indexOf(P_UNI)>=0)?P_UNI:'ccmq';
+  var dest=ev&&UNIS.indexOf(ev.local)>=0&&ev.local!==orig?ev.local:(ev?'evento':UNIS.filter(function(u){return u!==orig;})[0]);
+  return {origem:orig,destino:dest,motivo:ev?'evento':'reposicao',evento_id:ev?ev.id:'',fluxo:'confirmar',obs:'',data:hoje(),linhas:[]};
+}
+function renderNova(m){
+  if(!NV) NV=novoForm();
+  var ev=NV.evento_id?evById(NV.evento_id):null;
+  var h='<div class="box">';
+  h+='<div class="lab">Sai de</div><div class="seg">'+UNIS.map(function(u){return '<button style="--c:'+U[u].c+'" class="'+(NV.origem===u?'on':'')+'" onclick="setOrigem(\''+u+'\')">'+U[u].l+'</button>';}).join('')+'</div>';
+  h+='<div class="lab">Vai para</div><div class="seg">'+UNIS.concat(['evento']).map(function(u){return '<button style="--c:'+U[u].c+'" class="'+(NV.destino===u?'on':'')+'" '+(u===NV.origem?'disabled':'')+' onclick="setDestino(\''+u+'\')">'+U[u].l+'</button>';}).join('')+'</div>';
+  if(NV.destino==='evento') h+='<div class="hint">Consumo em evento: dá baixa em '+esc(uLbl(NV.origem))+' e não entra em estoque nenhum. Itens do Inventário não podem ir pra cá (escolha a unidade onde o evento acontece).</div>';
+  h+='<div class="grid2" style="margin-top:4px"><div><div class="lab">Motivo</div><select onchange="NV.motivo=this.value;renderNova(document.getElementById(\'main\'))">'+MOTIVOS.map(function(x){return '<option value="'+x[0]+'"'+(NV.motivo===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';
+  h+='<div><div class="lab">Evento (opcional)</div><select onchange="setEvento(this.value)"'+(P_EVENTO?' disabled':'')+'><option value="">— nenhum —</option>'+EVS.filter(function(e){return !e.data||e.data>=addDias(hoje(),-45);}).map(function(e){return '<option value="'+e.id+'"'+(NV.evento_id===e.id?' selected':'')+'>'+esc(evLbl(e))+'</option>';}).join('')+'</select></div></div>';
+  h+='<div class="lab">Como chega</div><div class="seg"><button class="'+(NV.fluxo==='confirmar'?'on':'')+'" onclick="NV.fluxo=\'confirmar\';renderNova(document.getElementById(\'main\'))"><i class="ph-duotone ph-check-square-offset"></i> Destino confere ao receber</button><button class="'+(NV.fluxo==='direto'?'on':'')+'" onclick="NV.fluxo=\'direto\';renderNova(document.getElementById(\'main\'))"><i class="ph-duotone ph-lightning"></i> Já entregue (entra direto)</button></div>';
+  h+='<div class="hint">'+(NV.fluxo==='confirmar'?'Sai agora de '+esc(uLbl(NV.origem))+'; só entra no estoque de '+esc(uLbl(NV.destino))+' quando alguém de lá confirmar o que chegou (dá pra ajustar se veio diferente).':'Sai de '+esc(uLbl(NV.origem))+' e entra em '+esc(uLbl(NV.destino))+' na mesma hora. Use quando quem leva é quem recebe.')+'</div>';
+  h+='</div>';
+
+  /* itens */
+  h+='<div class="box"><div class="lab">O que vai</div>';
+  h+='<input type="search" id="busca" placeholder="🔍 Bebida, insumo, produção da Central, louça, utensílio, móvel…" value="'+esc(_busca)+'" oninput="_busca=this.value;pintaSug()">';
+  h+='<div class="sug" id="sug"></div>';
+  h+='<div class="linhas" id="linhas"></div>';
+  h+='<div class="tot" id="tot"></div>';
+  h+='<div class="lab">Observação</div><input type="text" value="'+esc(NV.obs)+'" placeholder="ex.: buscar sexta de manhã" oninput="NV.obs=this.value">';
+  h+='<button class="btn btn-primary btn-block" id="bEnviar" style="margin-top:14px" onclick="enviar()"><i class="ph-duotone ph-paper-plane-tilt"></i> Enviar transferência</button>';
+  h+='</div>';
+  m.innerHTML=h; pintaSug(); pintaLinhas();
+}
+function addDias(d,n){var x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10);}
+function setOrigem(u){NV.origem=u; if(NV.destino===u) NV.destino=UNIS.filter(function(x){return x!==u;})[0]; reprecificar(); reresolverInv(); renderNova(document.getElementById('main'));}
+function setDestino(u){NV.destino=u; reprecificar(); renderNova(document.getElementById('main'));}
+function setEvento(id){NV.evento_id=id; if(id&&NV.motivo==='reposicao') NV.motivo='evento'; reprecificar(); renderNova(document.getElementById('main'));}
+function evLocalNV(){var e=NV&&NV.evento_id?evById(NV.evento_id):null;return e?e.local:'';}
+function reprecificar(){ NV.linhas.forEach(function(l){ if(l.tipo==='insumo'&&!l.valorManual){ var ins=INS.find(function(i){return i.id===l.insumo_id;}); var s=sugValor(ins,NV.origem,NV.destino,evLocalNV()); l.valor_unit=s.v; l.fonte=s.fonte; } }); }
+/* item de inventário é por unidade: ao trocar a origem, procura o mesmo item lá */
+function invNaUnidade(nome,categoria,uni){
+  var rows=INV.filter(function(i){return i.unidade===U[uni].inv&&norm(i.nome)===norm(nome)&&(!categoria||i.categoria===categoria);});
+  rows.sort(function(a,b){return (Number(b.qtd)||0)-(Number(a.qtd)||0);});
+  return rows[0]||null;
+}
+function reresolverInv(){ NV.linhas.forEach(function(l){ if(l.tipo!=='inventario')return; var r=invNaUnidade(l.nome,l.categoria,NV.origem); l.inv_item_id=r?r.id:null; l.disp=r?(r.rastreio==='individual'?1:Number(r.qtd)||0):0; l.individual=!!(r&&r.rastreio==='individual'); }); }
+
+function pintaSug(){
+  var box=document.getElementById('sug'); if(!box)return;
+  var q=norm(_busca); if(q.length<2){ box.innerHTML=''; return; }
+  var out=[];
+  var invU=U[NV.origem].inv;
+  INV.filter(function(i){return i.unidade===invU&&norm(i.nome+' '+(i.marca||'')+' '+(i.modelo||'')).indexOf(q)>=0;}).slice(0,10).forEach(function(i){
+    out.push('<button onclick="addInv(\''+esc(String(i.id))+'\')"><span class="tag t-inventario">'+esc(INV_CATS[i.categoria]||i.categoria||'inventário')+'</span>'+esc(i.nome)+(i.marca?' <span style="color:var(--muted)">'+esc(i.marca)+'</span>':'')+'<small>'+(i.rastreio==='individual'?'equipamento':Q(i.qtd)+' em '+esc(uLbl(NV.origem)))+'</small></button>');
+  });
+  if(P_TIPO!=='inventario'||out.length<3){
+    INS.filter(function(i){return norm(i.nome).indexOf(q)>=0;}).slice(0,10).forEach(function(i){
+      var s=sugValor(i,NV.origem,NV.destino,evLocalNV());
+      out.push('<button onclick="addIns(\''+i.id+'\')"><span class="tag t-insumo">'+esc(i.categoria||'insumo')+'</span>'+esc(i.nome)+'<small>'+R(s.v)+'/'+esc(i.unidade_custo||'un')+' · '+esc(s.fonte)+'</small></button>');
+    });
+  }
+  out.push('<button onclick="addAvulso()"><span class="tag t-avulso">avulso</span>“'+esc(_busca.trim())+'” — só registro, não mexe em estoque<small>outro item</small></button>');
+  box.innerHTML=out.join('');
+}
+function addIns(id,qtd,eref){
+  var i=INS.find(function(x){return x.id===id;}); if(!i)return;
+  var s=sugValor(i,NV.origem,NV.destino,evLocalNV());
+  NV.linhas.push({tipo:'insumo',insumo_id:i.id,nome:i.nome,categoria:i.categoria||'insumo',unidade:i.unidade_custo||'un',qtd:qtd||'',custo_unit:Number(i.custo_por_unidade)||null,valor_unit:s.v,fonte:s.fonte,evento_ref:eref||null});
+  limpaBusca();
+}
+function addInv(id,qtd,eref){
+  var i=INV.find(function(x){return String(x.id)===String(id);}); if(!i)return;
+  var ind=i.rastreio==='individual';
+  NV.linhas.push({tipo:'inventario',inv_item_id:i.id,nome:i.nome,categoria:i.categoria,unidade:'un',qtd:ind?1:(qtd||''),individual:ind,disp:ind?1:Number(i.qtd)||0,valor_unit:0,fonte:'inventário (sem valor)',evento_ref:eref||null});
+  limpaBusca();
+}
+function addAvulso(nome,qtd,un,eref){
+  nome=(nome||_busca).trim(); if(!nome)return;
+  NV.linhas.push({tipo:'avulso',nome:nome,categoria:'outro',unidade:un||'un',qtd:qtd||'',valor_unit:0,fonte:'só registro',evento_ref:eref||null});
+  limpaBusca();
+}
+function limpaBusca(){_busca='';var b=document.getElementById('busca');if(b){b.value='';}pintaSug();pintaLinhas();}
+function pintaLinhas(){
+  var box=document.getElementById('linhas'); if(!box)return;
+  if(!NV.linhas.length){ box.innerHTML='<div class="hint">Nenhum item ainda. Busque acima'+(P_EVENTO?' ou puxe da aba “Itens do evento”':'')+'.</div>'; pintaTot(); return; }
+  box.innerHTML=NV.linhas.map(function(l,k){
+    var erro=(l.tipo==='inventario'&&(!l.inv_item_id||(!l.individual&&num(l.qtd)>l.disp)||NV.destino==='evento'));
+    var sub=(l.tipo==='insumo'?esc(l.categoria)+' · '+esc(l.fonte):l.tipo==='inventario'?(l.inv_item_id?(l.individual?'equipamento (vai inteiro)':Q(l.disp)+' disponível em '+esc(uLbl(NV.origem))):'não existe no Inventário de '+esc(uLbl(NV.origem)))+(NV.destino==='evento'?' · escolha uma unidade de destino':''):'só registro');
+    return '<div class="linha'+(erro?' erro':'')+'"><div class="nm"><span class="tag t-'+l.tipo+'">'+esc(l.tipo==='inventario'?(INV_CATS[l.categoria]||'inventário'):l.tipo)+'</span> '+esc(l.nome)+(l.evento_ref?' <i class="ph-duotone ph-calendar-dots" title="vinculado ao evento" style="color:var(--u-evento)"></i>':'')+'<small>'+sub+'</small></div>'
+      +'<input type="number" step="0.001" inputmode="decimal" placeholder="qtd" value="'+esc(l.qtd)+'"'+(l.individual?' disabled':'')+' oninput="NV.linhas['+k+'].qtd=this.value;pintaTot()" onchange="pintaLinhas()">'
+      +'<input type="text" value="'+esc(l.unidade)+'" placeholder="un" oninput="NV.linhas['+k+'].unidade=this.value"'+(l.tipo==='insumo'?' title="mesma unidade do custo do insumo"':'')+'>'
+      +'<input type="number" step="0.01" inputmode="decimal" title="valor unitário (R$)" placeholder="R$/un" value="'+esc(l.valor_unit==null?'':Math.round(l.valor_unit*10000)/10000)+'" oninput="NV.linhas['+k+'].valor_unit=num(this.value);NV.linhas['+k+'].valorManual=true;NV.linhas['+k+'].fonte=\'valor digitado\';pintaTot()">'
+      +'<button class="x" title="tirar" onclick="NV.linhas.splice('+k+',1);pintaLinhas()">×</button></div>';
+  }).join('');
+  pintaTot();
+}
+function totNV(){return NV.linhas.reduce(function(s,l){return s+(num(l.qtd)||0)*(Number(l.valor_unit)||0);},0);}
+function pintaTot(){var t=document.getElementById('tot');if(!t)return;t.innerHTML='<span>'+NV.linhas.length+' item(ns) · valor que '+esc(NV.destino==='evento'?'o evento consome':uLbl(NV.destino)+' recebe')+'</span><b>'+R(totNV())+'</b>';}
+
+async function enviar(){
+  var b=document.getElementById('bEnviar');
+  if(!NV.linhas.length){toast('Adicione pelo menos um item.');return;}
+  for(var k=0;k<NV.linhas.length;k++){ var l=NV.linhas[k], q=num(l.qtd);
+    if(!(q>0)){toast('Falta a quantidade de “'+l.nome+'”.');return;}
+    if(l.tipo==='inventario'){
+      if(NV.destino==='evento'){toast('“'+l.nome+'” é do Inventário: escolha a unidade de destino.');return;}
+      if(!l.inv_item_id){toast('“'+l.nome+'” não está no Inventário de '+uLbl(NV.origem)+'.');return;}
+      if(!l.individual&&q>l.disp){toast('Só tem '+Q(l.disp)+' de “'+l.nome+'” em '+uLbl(NV.origem)+'.');return;}
+    }
+  }
+  var ev=NV.evento_id?evById(NV.evento_id):null, quem=meuNome()||null;
+  b.disabled=true; b.textContent='Enviando…';
+  var id=null;
+  try{
+    var h=await sb.from('lola_transferencias').insert({origem:NV.origem,destino:NV.destino,motivo:NV.motivo,evento_id:ev?ev.id:null,evento_nome:ev?evLbl(ev):null,
+      fluxo:NV.fluxo,status:'rascunho',obs:NV.obs||null,criado_por:quem,data:hoje()}).select('id,numero').single();
+    if(h.error) throw h.error; id=h.data.id;
+    var rows=NV.linhas.map(function(l,k){return {transf_id:id,ordem:k,tipo:l.tipo,categoria:l.categoria||null,insumo_id:l.tipo==='insumo'?l.insumo_id:null,
+      inv_item_id:l.tipo==='inventario'?String(l.inv_item_id):null,nome:l.nome,unidade:l.unidade||null,qtd_enviada:num(l.qtd),
+      custo_unit:l.custo_unit!=null?l.custo_unit:null,valor_unit:Number(l.valor_unit)||0,evento_ref:l.evento_ref||null};});
+    var ri=await sb.from('lola_transferencias_itens').insert(rows); if(ri.error) throw ri.error;
+    var rp=await sb.rpc('transf_enviar',{p_id:id,p_quem:quem}); if(rp.error) throw rp.error;
+    toast('Transferência #'+h.data.numero+(NV.fluxo==='direto'||NV.destino==='evento'?' feita ✓':' enviada ✓ — aguardando '+uLbl(NV.destino)));
+    var manterEv=P_EVENTO; NV=null; _busca='';
+    await carregar(); TAB=manterEv?'evento':'transito'; render();
+    avisaPai();
+  }catch(e){
+    if(id){ try{ await sb.from('lola_transferencias').delete().eq('id',id); }catch(_){} }
+    alert('Nada foi gravado no estoque.\n\n'+errMsg(e));
+    b.disabled=false; b.innerHTML='<i class="ph-duotone ph-paper-plane-tilt"></i> Enviar transferência';
+  }
+}
+function avisaPai(){try{if(window.parent!==window)window.parent.postMessage({lola:'transferencias-mudou',evento:P_EVENTO||null},'*');}catch(e){}}
+
+/* ============================ ITENS DO EVENTO ============================
+   Tudo o que está no evento (bebidas e comidas do Menu, materiais/louças/mobiliário)
+   pode sair de um estoque. Aqui cada item é associado a um insumo ou item do Inventário
+   e entra numa transferência. O que já foi transferido aparece marcado. */
+var EVSEL={};   // ref -> {checked, match}
+function evItens(ev){
+  var pax=Number(ev.pax)||0, out=[];
+  (ev.menu||[]).forEach(function(m,i){
+    if(!m||!m.nome||m.cat==='M')return;
+    var base=m.perPax?(Number(m.qtd)||0)*pax:(Number(m.qtd)||0), tam=Number(m.tamCompra), q=tam?Math.ceil(base/tam-1e-9):base;
+    out.push({ref:'menu:'+i+':'+m.nome,grupo:m.cat==='B'?'Bebidas':'Comidas',nome:m.nome,qtd:Math.round(q*1000)/1000,un:tam?(m.unCompra||'un'):(m.un||''),origemSug:'',kind:'ins'});
+  });
+  (ev.materiais||[]).forEach(function(r,i){
+    if(!r||!r.item)return;
+    var o={'Lola CCMQ':'ccmq','Lola MAC':'mac','Cozinha Central':'central'}[r.origem]||'';
+    out.push({ref:'mat:'+i+':'+r.item,grupo:'Materiais, louças e mobiliário',nome:r.item,qtd:Number(r.qtdSaida)||1,un:'un',origemSug:o,kind:'inv'});
+  });
+  return out;
+}
+function jaVinculado(ref){
+  for(var k=0;k<TR.length;k++){var t=TR[k]; if(t.status==='cancelado'||t.evento_id!==P_EVENTO)continue;
+    var it=(t.itens||[]).find(function(x){return x.evento_ref===ref;}); if(it) return {t:t,it:it};}
+  return null;
+}
+function candidatos(it,origem){
+  var q=norm(it.nome), w=q.split(' ').filter(function(x){return x.length>2;});
+  function score(n){n=norm(n); if(n===q)return 100; var s=0; if(n.indexOf(q)>=0||q.indexOf(n)>=0)s+=40; w.forEach(function(x){if(n.indexOf(x)>=0)s+=10;}); return s;}
+  var inv=INV.filter(function(i){return i.unidade===U[origem].inv;}).map(function(i){return {k:'v:'+i.id,l:(INV_CATS[i.categoria]||'Inventário')+' · '+i.nome+(i.rastreio==='individual'?'':' ('+Q(i.qtd)+')'),s:score(i.nome)+(it.kind==='inv'?5:0)};});
+  var ins=INS.map(function(i){return {k:'i:'+i.id,l:'Insumo · '+i.nome+' ('+(i.unidade_custo||'un')+')',s:score(i.nome)+(it.kind==='ins'?5:0)};});
+  return inv.concat(ins).filter(function(c){return c.s>=10;}).sort(function(a,b){return b.s-a.s;}).slice(0,8);
+}
+function renderEvento(m){
+  var ev=evById(P_EVENTO);
+  if(!ev){ m.innerHTML='<div class="empty">Evento não encontrado (pode estar arquivado).</div>'; return; }
+  if(!NV) NV=novoForm();
+  var itens=evItens(ev);
+  var h='<div class="box"><div class="lab">De onde sai</div><div class="seg">'+UNIS.map(function(u){return '<button style="--c:'+U[u].c+'" class="'+(NV.origem===u?'on':'')+'" onclick="trocaOrigemEv(\''+u+'\')">'+U[u].l+'</button>';}).join('')+'</div>'
+    +'<div class="hint">Marque os itens do evento que saem de <b>'+esc(uLbl(NV.origem))+'</b> e confira a qual item de estoque cada um corresponde. Depois é só ir pra aba <b>Nova</b> e enviar. Repita pra cada unidade de onde vem coisa.</div></div>';
+  if(!itens.length){ h+='<div class="empty">O evento ainda não tem itens no Menu nem em Materiais.</div>'; }
+  var grupos={}; itens.forEach(function(it){(grupos[it.grupo]=grupos[it.grupo]||[]).push(it);});
+  Object.keys(grupos).forEach(function(g){
+    h+='<div class="grouphdr">'+esc(g)+'</div><div class="box" style="margin-top:4px;padding:6px 10px"><table class="t evitens"><thead><tr><th></th><th>Item do evento</th><th class="r">Qtd</th><th>Sai de qual item do estoque</th></tr></thead><tbody>';
+    grupos[g].forEach(function(it){
+      var ja=jaVinculado(it.ref), sel=EVSEL[it.ref]||{}, outraOrig=it.origemSug&&it.origemSug!==NV.origem;
+      var noForm=NV.linhas.some(function(l){return l.evento_ref===it.ref;});
+      if(ja){ h+='<tr class="ja"><td class="ck">✓</td><td>'+esc(it.nome)+'</td><td class="r">'+Q(it.qtd)+' '+esc(it.un)+'</td><td>#'+ja.t.numero+' · '+uSpan(ja.t.origem)+' → '+uSpan(ja.t.destino)+' · '+Q(ja.it.qtd_enviada)+' '+esc(ja.it.unidade||'')+' <span class="st st-'+ja.t.status+'" style="margin-left:4px">'+ja.t.status+'</span></td></tr>'; return; }
+      if(noForm){ h+='<tr class="ja"><td class="ck">•</td><td>'+esc(it.nome)+'</td><td class="r">'+Q(it.qtd)+' '+esc(it.un)+'</td><td>na transferência em montagem (aba Nova)</td></tr>'; return; }
+      var cs=candidatos(it,NV.origem); if(sel.match===undefined) sel.match=cs.length&&cs[0].s>=40?cs[0].k:'';
+      EVSEL[it.ref]=sel;
+      h+='<tr><td class="ck"><input type="checkbox" '+(sel.checked?'checked':'')+(outraOrig?' disabled':'')+' onchange="EVSEL[\''+jsq(it.ref)+'\'].checked=this.checked"></td>'
+        +'<td>'+esc(it.nome)+(outraOrig?'<div class="hint" style="margin:2px 0 0">no evento está saindo de '+esc(uLbl(it.origemSug))+'</div>':'')+'</td>'
+        +'<td class="r">'+Q(it.qtd)+' '+esc(it.un)+'</td>'
+        +'<td><select onchange="EVSEL[\''+jsq(it.ref)+'\'].match=this.value"><option value="">— só registro (avulso) —</option>'+cs.map(function(c){return '<option value="'+esc(c.k)+'"'+(sel.match===c.k?' selected':'')+'>'+esc(c.l)+'</option>';}).join('')+'</select></td></tr>';
+    });
+    h+='</tbody></table></div>';
+  });
+  if(itens.length) h+='<div class="acts"><button class="btn btn-primary" onclick="puxarEvento()"><i class="ph-duotone ph-arrow-down"></i> Levar marcados pra transferência</button><span class="hint" style="align-self:center">A quantidade sugerida pode ser corrigida na aba Nova.</span></div>';
+  var doEv=TR.filter(function(t){return t.evento_id===P_EVENTO;});
+  h+='<div class="grouphdr">Transferências deste evento ('+doEv.length+')</div>'+(doEv.length?doEv.map(cardHTML).join(''):'<div class="hint">Nenhuma ainda.</div>');
+  m.innerHTML=h;
+}
+function trocaOrigemEv(u){NV.origem=u;if(NV.destino===u)NV.destino='evento';reprecificar();reresolverInv();EVSEL={};render();}
+function jsq(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");}
+function puxarEvento(){
+  var ev=evById(P_EVENTO), n=0;
+  evItens(ev).forEach(function(it){ var s=EVSEL[it.ref]; if(!s||!s.checked)return;
+    if(s.match&&s.match.indexOf('i:')===0) addIns(s.match.slice(2),it.qtd,it.ref);
+    else if(s.match&&s.match.indexOf('v:')===0) addInv(s.match.slice(2),it.qtd,it.ref);
+    else addAvulso(it.nome,it.qtd,it.un,it.ref);
+    n++; });
+  if(!n){toast('Marque pelo menos um item.');return;}
+  NV.evento_id=P_EVENTO; if(NV.motivo==='reposicao')NV.motivo='evento'; reprecificar();
+  EVSEL={}; toast(n+' item(ns) levados pra aba Nova'); irTab('nova');
+}
+
+/* =============================== LISTAS =============================== */
+function cardHTML(t){
+  var its=t.itens||[], div=its.some(function(i){return i.qtd_recebida!=null&&Number(i.qtd_recebida)!==Number(i.qtd_enviada);});
+  var resumo=its.slice(0,4).map(function(i){return esc(i.nome);}).join(', ')+(its.length>4?' +'+(its.length-4):'');
+  return '<button class="card" style="--c:'+((U[t.destino]||{}).c||'var(--border)')+'" onclick="abrir(\''+t.id+'\')"><div class="l1"><span class="num">#'+t.numero+'</span><span class="rota">'+uSpan(t.origem)+' → '+uSpan(t.destino)+'</span><span class="st st-'+t.status+'">'+({enviado:'a receber',recebido:'recebido',cancelado:'cancelado'}[t.status]||t.status)+'</span></div>'
+    +'<div class="l2">'+DBR(t.data)+' · '+esc(motivoLbl(t.motivo))+(t.evento_nome?' · 🎉 '+esc(t.evento_nome):'')+' · <b>'+R(t.valor_total)+'</b>'+(div?' · <span class="div">divergência</span>':'')+'<br>'+resumo+'</div></button>';
+}
+function renderLista(m){
+  var base=TR.filter(filtroUni);
+  if(P_TIPO==='inventario') base=base.filter(function(t){return (t.itens||[]).some(function(i){return i.tipo==='inventario';});});
+  var h='';
+  if(TAB==='transito'){
+    var a=base.filter(function(t){return t.status==='enviado';});
+    h+=P_TIPO==='inventario'?'<div class="acts" style="margin-top:12px"><button class="btn btn-primary" onclick="irTab(\'nova\')"><i class="ph-duotone ph-plus"></i> Nova transferência de louça, utensílio, equipamento ou móvel</button></div>':'';
+    h+=a.length?a.map(cardHTML).join(''):'<div class="empty">Nada a caminho'+(FUNI?' de/para '+esc(uLbl(FUNI)):'')+'.</div>';
+  } else {
+    h+=base.length?base.map(cardHTML).join(''):'<div class="empty">Nenhuma transferência ainda.</div>';
+  }
+  m.innerHTML=h;
+}
+
+/* =============================== DETALHE =============================== */
+function abrir(id){
+  var t=TR.find(function(x){return x.id===id;}); if(!t)return;
+  var rec=t.status==='enviado'&&t.destino!=='evento';
+  var h='<h2>Transferência #'+t.numero+'</h2><div class="hint" style="margin-top:2px">'+uSpan(t.origem)+' → '+uSpan(t.destino)+' · '+DBR(t.data)+' · '+esc(motivoLbl(t.motivo))+(t.evento_nome?' · 🎉 '+esc(t.evento_nome):'')+'</div>';
+  h+='<table class="t" style="margin-top:12px"><thead><tr><th>Item</th><th class="r">Enviado</th><th class="r">'+(rec?'Chegou':'Recebido')+'</th><th class="r">R$/un</th><th class="r">Total</th></tr></thead><tbody>';
+  (t.itens||[]).forEach(function(i){
+    var d=i.qtd_recebida!=null&&Number(i.qtd_recebida)!==Number(i.qtd_enviada);
+    h+='<tr><td><span class="tag t-'+i.tipo+'">'+esc(i.tipo==='inventario'?(INV_CATS[i.categoria]||'inv.'):i.tipo)+'</span> '+esc(i.nome)+'</td><td class="r">'+Q(i.qtd_enviada)+' '+esc(i.unidade||'')+'</td>'
+      +'<td class="r">'+(rec?'<input type="number" step="0.001" inputmode="decimal" data-it="'+i.id+'" value="'+(Number(i.qtd_enviada)||0)+'">':(i.qtd_recebida==null?'—':'<span class="'+(d?'div':'')+'">'+Q(i.qtd_recebida)+'</span>'))+'</td>'
+      +'<td class="r">'+R(i.valor_unit)+'</td><td class="r">'+R(i.valor_total!=null?i.valor_total:(i.valor_unit||0)*(i.qtd_enviada||0))+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  h+='<div class="tot"><span>Valor'+(t.status==='recebido'?' (pelo que chegou)':'')+' · custo na origem '+R(t.custo_total)+'</span><b>'+R(t.valor_total)+'</b></div>';
+  var hist=[];
+  if(t.criado_por||t.enviado_em) hist.push('Enviada'+(t.enviado_por?' por '+esc(t.enviado_por):'')+(t.enviado_em?' em '+new Date(t.enviado_em).toLocaleString('pt-BR'):''));
+  if(t.recebido_em) hist.push(t.destino==='evento'?'Baixa de consumo no evento':'Recebida'+(t.recebido_por?' por '+esc(t.recebido_por):'')+' em '+new Date(t.recebido_em).toLocaleString('pt-BR'));
+  if(t.cancelado_em) hist.push('Cancelada'+(t.cancelado_por?' por '+esc(t.cancelado_por):'')+' em '+new Date(t.cancelado_em).toLocaleString('pt-BR')+' — estoque desfeito');
+  if(t.obs) hist.push('Obs.: '+esc(t.obs));
+  h+='<div class="hint" style="margin-top:10px">'+hist.join('<br>')+'</div>';
+  h+='<div class="acts">';
+  if(rec) h+='<button class="btn btn-primary" id="bRec" onclick="receber(\''+t.id+'\')"><i class="ph-duotone ph-tray-arrow-down"></i> Confirmar recebimento em '+esc(uLbl(t.destino))+'</button>';
+  if(t.status!=='cancelado') h+='<button class="btn btn-danger" onclick="cancelar(\''+t.id+'\')"><i class="ph-duotone ph-arrow-counter-clockwise"></i> Cancelar e desfazer estoque</button>';
+  h+='<button class="btn" onclick="window.print()"><i class="ph-duotone ph-printer"></i> Imprimir romaneio</button><button class="btn" onclick="fecharOv()">Fechar</button></div>';
+  document.getElementById('sheet').innerHTML=h; document.getElementById('ov').classList.add('show');
+}
+function fecharOv(){document.getElementById('ov').classList.remove('show');}
+async function receber(id){
+  var b=document.getElementById('bRec'); var itens=[];
+  var bad=false;
+  document.querySelectorAll('#sheet input[data-it]').forEach(function(inp){var q=num(inp.value); if(q==null||q<0)bad=true; itens.push({id:inp.getAttribute('data-it'),qtd:q});});
+  if(bad){toast('Confira as quantidades (use 0 se não chegou).');return;}
+  b.disabled=true;
+  var r=await sb.rpc('transf_receber',{p_id:id,p_itens:itens,p_quem:meuNome()||null});
+  if(r.error){ alert('Não deu pra receber — nada mudou no estoque.\n\n'+errMsg(r.error)); b.disabled=false; return; }
+  toast('Recebido ✓ — entrou no estoque'); fecharOv(); await carregar(); render(); avisaPai();
+}
+async function cancelar(id){
+  var t=TR.find(function(x){return x.id===id;});
+  if(!confirm('Cancelar a transferência #'+t.numero+'?\n\nTudo volta: o que entrou em '+uLbl(t.destino)+' sai, e o que saiu de '+uLbl(t.origem)+' volta pro estoque de lá.'))return;
+  var r=await sb.rpc('transf_cancelar',{p_id:id,p_quem:meuNome()||null});
+  if(r.error){ alert('Não deu pra cancelar — nada mudou.\n\n'+errMsg(r.error)); return; }
+  toast('Cancelada — estoque desfeito'); fecharOv(); await carregar(); render(); avisaPai();
+}
+
+/* =============================== FINANCEIRO ===============================
+   Cada transferência vale o que o destino "paga": entra no custo de quem recebe
+   e é crédito de quem manda. Saindo da Central, a diferença entre o valor e o custo
+   é a margem da Central. Consumo em evento aparece como "Evento". */
+var FMES='';
+function renderFin(m){
+  var meses={}; TR.forEach(function(t){ if(t.status!=='cancelado') meses[String(t.data).slice(0,7)]=1; });
+  var lm=Object.keys(meses).sort().reverse(); if(!FMES||!meses[FMES]) FMES=lm[0]||hoje().slice(0,7);
+  var base=TR.filter(function(t){return t.status!=='cancelado'&&String(t.data).slice(0,7)===FMES;});
+  var h='<div class="box"><div class="lab">Mês</div><select onchange="FMES=this.value;render()">'+(lm.length?lm:[FMES]).map(function(x){return '<option'+(x===FMES?' selected':'')+'>'+x+'</option>';}).join('')+'</select>';
+  var porU={}; UNIS.forEach(function(u){porU[u]={env:0,rec:0,custo:0};});
+  base.forEach(function(t){ porU[t.origem].env+=Number(t.valor_total)||0; porU[t.origem].custo+=Number(t.custo_total)||0; if(porU[t.destino]) porU[t.destino].rec+=Number(t.valor_total)||0; });
+  h+='<div class="kpis">'+UNIS.map(function(u){var x=porU[u];return '<div class="kpi" style="--c:'+U[u].c+'"><span>'+U[u].l+'</span><b>'+R(x.env-x.rec)+'</b><small>mandou '+R(x.env)+' · recebeu '+R(x.rec)+(u==='central'&&x.env?'<br>margem sobre custo '+R(x.env-x.custo):'')+'</small></div>';}).join('')+'</div>';
+  h+='<div class="hint">Saldo positivo = a unidade mais mandou do que recebeu no mês (crédito). Não inclui os Pedidos à Central, que já têm o financeiro deles.</div>';
+  var rotas={}; base.forEach(function(t){var k=t.origem+'>'+t.destino;(rotas[k]=rotas[k]||{o:t.origem,d:t.destino,n:0,v:0,c:0});rotas[k].n++;rotas[k].v+=Number(t.valor_total)||0;rotas[k].c+=Number(t.custo_total)||0;});
+  var rl=Object.keys(rotas).map(function(k){return rotas[k];}).sort(function(a,b){return b.v-a.v;});
+  h+='<table class="t" style="margin-top:12px"><thead><tr><th>De → Para</th><th class="r">Transf.</th><th class="r">Custo</th><th class="r">Valor</th></tr></thead><tbody>'
+    +(rl.length?rl.map(function(r){return '<tr><td>'+uSpan(r.o)+' → '+uSpan(r.d)+'</td><td class="r">'+r.n+'</td><td class="r">'+R(r.c)+'</td><td class="r"><b>'+R(r.v)+'</b></td></tr>';}).join(''):'<tr><td colspan="4" class="hint">Nada nesse mês.</td></tr>')
+    +'</tbody></table></div>';
+  m.innerHTML=h;
+}
+
+(async function(){
+  try{ await carregar(); }catch(e){ document.getElementById('main').innerHTML='<div class="empty">Erro ao carregar: '+esc(errMsg(e))+'</div>'; return; }
+  if(P_TIPO==='inventario'){ document.getElementById('hdrSub').textContent='Louças, utensílios, equipamentos e mobiliário entre unidades'; }
+  render();
+})();
+</script>
+</body>
+</html>

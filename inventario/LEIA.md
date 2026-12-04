@@ -22,3 +22,4 @@ Utensílios" em 04/07/2026 (o repo `LolaLoucas` ficou como backup, dados já mig
 
 ## Onde paramos
 - 14/08/2026 — movido de `/inventario.html` para `/inventario/index.html`. Nada mudou por dentro.
+- 04/12/2026 — categoria **Mobiliário** (precisa do `transferencias/sql/2026-12-04-transferencias.sql` rodado, que libera o valor no banco) e botão ⇄ no topo que abre as **Transferências** filtradas no Inventário (`/transferencias/?embed=1&tipo=inventario`). Ver `transferencias/LEIA.md`.

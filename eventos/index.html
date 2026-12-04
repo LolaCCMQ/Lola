@@ -495,6 +495,7 @@ const SECTIONS = [
   {id:"os", kind:"fase", tipos:["reserva_perso","personalizado","show"]},
   {id:"show", kind:"fase", tipos:["show"]},
   {id:"equipe", kind:"equipe", icon:"👥", label:"Equipe", tipos:["reserva_perso","personalizado","show"]},
+  {id:"transf", kind:"transf", icon:"🔁", label:"Transferências", tipos:ALL}, /* 04/12/2026: estoque físico+financeiro (app /transferencias/) */
   {id:"orc", kind:"orc", icon:"💰", label:"Orçamento e Pagamentos", tipos:ALL},
   {id:"compras", kind:"compras", icon:"🧾", label:"Compras e Notas", tipos:ALL},
   {id:"negociacao", kind:"fase", icon:"🤝", label:"Negociação", tipos:ALL},
@@ -876,7 +877,7 @@ function secLabel(ev,id){const s=SECTIONS.find(x=>x.id===id);if(!s)return id;if(
 const BLOCOS=[
   {id:'resumo', icon:'📊', label:'Resumo', secs:['resumo']},
   {id:'plan', icon:'📋', label:'Planejamento', secs:['triagem','info']},
-  {id:'oper', icon:'🍳', label:'Operação', secs:['menu','os','show','equipe']},
+  {id:'oper', icon:'🍳', label:'Operação', secs:['menu','os','show','equipe','transf']},
   {id:'fin', icon:'💰', label:'Financeiro', secs:['orc','negociacao','compras']},
   {id:'diad', icon:'🥂', label:'Dia D', secs:['layout','convidados','dia','despro']}
 ];
@@ -892,6 +893,7 @@ function secInfo(ev,s){
   if(s.kind==='convidados'){const n=(ev.convidados||[]).length;return {c:n?(n+' convidado'+(n>1?'s':'')):'—',done:n>0,warn:false};}
   if(s.kind==='compras'){const list=(ev.pag&&ev.pag.comprasNotas)||[];const pend=list.filter(function(x){return x.reembolsar&&!x.reembolsado;}).length;return {c:list.length?(pend?(pend+' reembolso'+(pend>1?'s':'')+' pendente'+(pend>1?'s':'')):(list.length+' nota'+(list.length>1?'s':''))):'—',done:list.length>0&&pend===0,warn:pend>0};}
   if(s.kind==='form'){const ok=!!(ev.nome&&ev.data&&ev.local);return {c:ok?'ok':'completar',done:ok,warn:false};}
+  if(s.kind==='transf')return {c:'estoques',done:false,warn:false};
   return {c:'',done:false,warn:false};
 }
 function resolverAgora(ev){
@@ -1008,6 +1010,7 @@ function renderTab(){
   else if(s.kind==='layout')html=layoutHTML(ev);
   else if(s.kind==='convidados')html=convidadosHTML(ev);
   else if(s.kind==='compras')html=comprasHTML(ev);
+  else if(s.kind==='transf')html=transfAppHTML(ev);
   else if(view.tab==='dia')html=diaHTML(ev);
   else {const f=FASES.find(x=>x.id===view.tab);if(f)html=faseHTML(ev,f);}
   c.innerHTML=html+stepNav(ev);
@@ -1132,6 +1135,16 @@ function fluxoHTML(ev){
 function addFluxo(){const ev=getEvent(view.id);ev.fluxo=ev.fluxo||[];ev.fluxo.push({h:'',o:''});save(false);renderTab();}
 function setFluxo(i,k,v){const ev=getEvent(view.id);ev.fluxo[i][k]=v;save(false);}
 function delFluxo(i){const ev=getEvent(view.id);ev.fluxo.splice(i,1);save(false);renderTab();}
+/* 04/12/2026 — aba Transferências: o app /transferencias/ embutido, já filtrado neste evento.
+   Ali cada item do Menu (bebidas, comidas) e de Materiais (louças, mobiliário) é associado
+   a um item de estoque (insumo ou Inventário) e vira transferência entre Central/CCMQ/MAC,
+   com baixa na origem, entrada no destino e valor no financeiro. */
+function transfAppHTML(ev){
+  const uni=(ev.local==='central'||ev.local==='ccmq'||ev.local==='mac')?ev.local:'';
+  return '<div class="section-title">🔁 Transferências de estoque</div>'
+    +'<div class="intro">Tudo o que o evento usa e sai de algum estoque (Central, Lola CCMQ ou Lola MAC): bebidas, comidas, insumos, louças, utensílios e mobiliário. Baixa na origem, entrada no destino e valor no financeiro.</div>'
+    +'<iframe src="/transferencias/?embed=1&evento='+encodeURIComponent(ev.id)+(uni?'&unidade='+uni:'')+'" title="Transferências do evento" style="width:100%;height:78vh;min-height:620px;border:1px solid var(--line,#ECE3D9);border-radius:14px;background:#FBF7F1"></iframe>';
+}
 function estoqueHTML(ev){
   const bebidas=(ev.menu||[]).filter(m=>mcat(m)==='B');
   const pax=Number(ev.pax)||0;
@@ -1141,7 +1154,7 @@ function estoqueHTML(ev){
     <table><thead><tr><th>Item</th><th>Qtd estimada</th></tr></thead><tbody>
     ${bebidas.map(m=>`<tr><td data-l="Item">${esc(m.nome)}</td><td data-l="Qtd">${m.perPax?((Number(m.qtd)||0)*pax):(Number(m.qtd)||0)} ${esc(m.un||'')}</td></tr>`).join('')}
     </tbody></table></div>`:`<div class="intro" style="margin:0 0 10px">Nenhuma bebida no menu ainda.</div>`}
-  <a class="btn-primary btn-sm" style="display:inline-block;text-decoration:none" href="/cozinha/" target="_blank" rel="noopener">📦 Registrar saída no app de Estoque →</a>`;
+  <button class="btn-primary btn-sm" onclick="gotoTab('transf')">🔁 Fazer a saída / transferência de estoque →</button>`;
 }
 function contagemHTML(ev){
   const ct=ev.contagem||[];
@@ -1845,6 +1858,7 @@ function transfHTML(ev){
   }).join('');
   const bebidas=L.filter(function(t){return t.tipo==='bebida'&&String(t.item||'').trim();});
   return '<div class="section-title" style="font-size:15px;margin-top:22px">🔁 Transferência de itens entre unidades</div>'
+    +'<div class="intro no-print" style="background:#FBEDE3;border-radius:10px;padding:8px 12px">Pra mexer no estoque <b>físico e financeiro</b> (inclusive bebidas e mobiliário), use a aba <a href="#" onclick="gotoTab(\'transf\');return false"><b>🔁 Transferências</b></a>. Esta lista continua valendo como registro do que volta.</div>'
     +'<div class="intro">Mobiliário, louças e bebidas que voltam pra outra unidade depois do evento (ex.: do MAC pra Central, sobras de bebida pro Lola). Ao marcar como feito, o app <b>pergunta na hora</b> se é só registro ou se também transfere o estoque físico no Inventário. <b>Bebidas</b> nunca mexem no estoque sozinhas — entram na lista de entrada manual abaixo.</div>'
     +'<table><thead><tr><th style="width:175px">Tipo</th><th>Item</th><th style="width:90px">Qtd</th><th style="width:70px">Un</th><th style="width:165px">De</th><th style="width:165px">Para</th><th style="width:240px">Situação</th><th style="width:28px" class="no-print"></th></tr></thead><tbody>'
     +(L.length?linhas:'<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:18px">Nenhuma transferência registrada.</td></tr>')

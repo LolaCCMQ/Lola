@@ -863,7 +863,7 @@
         <!-- 19/07 (Bianca): Lista de Compras ELIMINADA da navegação. O módulo e a tabela
              lola_lista_compras continuam no código/banco, dormentes — reativar é recolocar
              este botão + as entradas em MENU_GROUPS e HOME_APPS. -->
-        <button class="nav-item" data-mod="comprascartao" data-menu="comprascartao" onclick="switchModule('comprascartao')"><span class="ni"><i class="ph-duotone ph-credit-card"></i></span><span class="nl">Compras no Cartão</span></button><button class="nav-item" data-mod="entregas" data-menu="entregas" onclick="switchModule('entregas')"><span class="ni"><i class="ph-duotone ph-truck"></i></span><span class="nl">Entregas entre Unidades</span></button><button class="nav-item" data-mod="loucas" data-menu="loucas" onclick="switchModule('loucas')"><span class="ni"><i class="ph-duotone ph-package"></i></span><span class="nl">Inventário</span></button><button class="nav-item" data-mod="eventos" data-menu="eventos" onclick="switchModule('eventos')"><span class="ni"><i class="ph-duotone ph-calendar-dots"></i></span><span class="nl">Eventos</span></button><button class="nav-item" data-mod="inbox" data-menu="inbox" onclick="switchModule('inbox')"><span class="ni"><i class="ph-duotone ph-chat-circle-dots"></i></span><span class="nl">Atendimento</span></button>
+        <button class="nav-item" data-mod="comprascartao" data-menu="comprascartao" onclick="switchModule('comprascartao')"><span class="ni"><i class="ph-duotone ph-credit-card"></i></span><span class="nl">Compras no Cartão</span></button><button class="nav-item" data-mod="entregas" data-menu="entregas" onclick="switchModule('entregas')"><span class="ni"><i class="ph-duotone ph-truck"></i></span><span class="nl">Entregas entre Unidades</span></button><button class="nav-item" data-mod="loucas" data-menu="loucas" onclick="switchModule('loucas')"><span class="ni"><i class="ph-duotone ph-package"></i></span><span class="nl">Inventário</span></button><button class="nav-item" data-mod="transferencias" data-menu="transferencias" onclick="switchModule('transferencias')"><span class="ni"><i class="ph-duotone ph-arrows-left-right"></i></span><span class="nl">Transferências</span></button><button class="nav-item" data-mod="eventos" data-menu="eventos" onclick="switchModule('eventos')"><span class="ni"><i class="ph-duotone ph-calendar-dots"></i></span><span class="nl">Eventos</span></button><button class="nav-item" data-mod="inbox" data-menu="inbox" onclick="switchModule('inbox')"><span class="ni"><i class="ph-duotone ph-chat-circle-dots"></i></span><span class="nl">Atendimento</span></button>
         
         <button class="nav-item" data-mod="avaliacoes" data-menu="avaliacoes" onclick="switchModule('avaliacoes')"><span class="ni"><i class="ph-duotone ph-star"></i></span><span class="nl">Avaliações</span></button>
         <button class="nav-item" data-mod="escala" data-menu="doc_escala" onclick="switchModule('escala')"><span class="ni"><i class="ph-duotone ph-calendar-dots"></i></span><span class="nl">Escala</span></button>
@@ -915,6 +915,7 @@
       <div class="module-panel" id="module-entregas"></div>
       <div class="module-panel" id="module-avaliacoes"></div>
   <div class="module-panel" id="module-loucas"><iframe id="loucasFrame" allow="camera; microphone; fullscreen" src="/inventario/" title="Inventário" style="flex:1;min-height:0;width:100%;border:0;display:block"></iframe></div>
+  <div class="module-panel" id="module-transferencias"><iframe id="transfFrame" title="Transferências" style="flex:1;min-height:0;width:100%;border:0;display:block"></iframe></div> <!-- 04/12/2026: transferências de estoque entre Central, CCMQ e MAC (src posto no switchModule) -->
   <!-- 19/07 (Bianca): Escala é TELA CHEIA (fora da regra dos 920px) e ganhou barra de voltar -->
   <div class="module-panel" id="module-escala">
     <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #ECE3D9;background:#FBF7F1">
@@ -988,7 +989,7 @@ const ROLE_LABEL={admin:'Admin',gerente:'Gerente',eventos:'Eventos',compras:'Com
 window.__portalUser=null;
 var MENU_GROUPS=[
  {label:'Principal',items:[['inicio','🏠 Início']]},
- {label:'Aplicativos',items:[['tarefas','📋 Reuniões & Tarefas'],['diario','📓 Diário de Gerentes'],['comprascartao','💳 Compras no Cartão'],['entregas','🚚 Entregas entre Unidades'],['loucas','📦 Inventário'],['eventos','📅 Eventos'],['inbox','💬 Atendimento'],['avaliacoes','⭐ Avaliações'],['doc_escala','🗓️ Escala']]}, /* 19/07: Lista de Compras eliminada */
+ {label:'Aplicativos',items:[['tarefas','📋 Reuniões & Tarefas'],['diario','📓 Diário de Gerentes'],['comprascartao','💳 Compras no Cartão'],['entregas','🚚 Entregas entre Unidades'],['loucas','📦 Inventário'],['transferencias','🔁 Transferências'],['eventos','📅 Eventos'],['inbox','💬 Atendimento'],['avaliacoes','⭐ Avaliações'],['doc_escala','🗓️ Escala']]}, /* 19/07: Lista de Compras eliminada */
  {label:'Administração',items:[['lolamac','📈 Lola MAC'],['equipe','🪪 Equipe']]}, /* 19/07: usuarios e rh saíram do menu — moram no /adm */
  {label:'Estoque',items:[['est_insumos','🧂 Insumos'],['est_entnotas','🧾 Entrada de Notas'],['est_compras','📊 Compras / CMV'],['est_preproducoes','🍳 Pré-produções'],['est_fichas','📒 Fichas Técnicas'],['est_contagem','📦 Contagem de Estoque'],['est_saidas','📤 Saída de Estoque'],['est_descartes','🗑️ Descartes'],['est_fornecedores','🚚 Fornecedores'],['est_pedidos','🛒 Pedidos à Central'],['est_envios','📥 Envios da Central'],['hortifruti','🥬 Pedidos Hortifrúti']]},
  {label:'Manutenções',items:[['man_painel','🔧 Equipamentos']]}, /* 19/07: item único — as outras telas são abas internas do app */
@@ -998,8 +999,8 @@ var ALL_MENU=[]; MENU_GROUPS.forEach(function(g){g.items.forEach(function(it){AL
 function defaultMenu(role){
   if(role==='admin') return ALL_MENU.slice();
   var base=['inicio','tarefas','diario','compras','man_painel','man_equip','man_prev','man_desc','man_cont','doc_escala']; /* 19/07: doc_vouchers..doc_vinhos viraram o app Documentos (livre) */
-  var est=['est_insumos','est_entnotas','est_compras','est_preproducoes','est_fichas','est_contagem','est_saidas','est_descartes','est_fornecedores','est_pedidos','est_envios'];
-  var ger=['hortifruti','comprascartao','entregas','avaliacoes','loucas','inbox'];
+  var est=['est_insumos','est_entnotas','est_compras','est_preproducoes','est_fichas','est_contagem','est_saidas','est_descartes','est_fornecedores','est_pedidos','est_envios','transferencias'];
+  var ger=['hortifruti','comprascartao','entregas','avaliacoes','loucas','inbox','transferencias'];
   if(role==='gerente') return base.concat(est).concat(ger);
   if(role==='compras') return base.concat(est);
   return base;
@@ -1044,6 +1045,7 @@ var HOME_APPS=[
     {m:'est_compras', label:'Compras / CMV', d:'Compras do mês por plano de contas e insumo', icon:'chart-line-up', col:'#7C1A1C', bg:'#F7E7E7'}, /* 11/08 (Bianca): atalho pro controle de CMV do supervisor de compras */
     {m:'est_fichas', label:'Fichas Técnicas', d:'Receitas e rendimentos', icon:'book-open', col:'#9A3B6B', bg:'#F6E7EF'},
     {m:'loucas', label:'Inventário', d:'Contagens e ajustes', icon:'package', col:'#2C7A6B', bg:'#E2F0EC'},
+    {m:'transferencias', label:'Transferências', d:'Estoque entre Central, CCMQ e MAC (físico e financeiro)', icon:'arrows-left-right', col:'#8A4A22', bg:'#FBEDE3'}, /* 04/12/2026 */
     {m:'hortifruti', label:'Hortifrúti', d:'Frutas, legumes e verduras', icon:'carrot', col:'#5A7D2C', bg:'#EEF2E2'},
     {m:'est_descartes', label:'Descartes', d:'Vencidos, estragados e quebras dão baixa no estoque', icon:'trash', col:'#6B6258', bg:'#F1EEE9'} /* 20/08 (Bianca): atalho pra planilha de descartes do CCMQ */
   ]},
@@ -1164,10 +1166,11 @@ function switchModule(mod){ try{ applyCollapse(mod==='home'?userCollapsePref():t
   if(panel)panel.classList.add('active');
   const btn=document.querySelector('.nav-item[data-mod="'+mod+'"]');
   if(btn)btn.classList.add('active');
-  const NAMES={home:'',tarefas:'Reuniões & Tarefas',diario:'Diário de Gerentes',usuarios:'Usuários',compras:'Lista de Compras',loucas:'Inventário',escala:'Escala'};
+  const NAMES={home:'',tarefas:'Reuniões & Tarefas',diario:'Diário de Gerentes',usuarios:'Usuários',compras:'Lista de Compras',loucas:'Inventário',transferencias:'Transferências',escala:'Escala'};
   document.getElementById('phModname').textContent=NAMES[mod]||'';
   closeSidebar();
   if(mod==='escala'){var _ef=document.getElementById('escalaFrame');if(_ef&&!_ef.getAttribute('src'))_ef.setAttribute('src','/escala/');}
+  if(mod==='transferencias'){var _trf=document.getElementById('transfFrame');if(_trf&&!_trf.getAttribute('src'))_trf.setAttribute('src','/transferencias/');}
   if(mod==='diario'){var _df=document.getElementById('diarioFrame');if(_df&&!_df.dataset.loaded){_df.dataset.loaded='1';_df.src='/diario/?embed=1&u='+encodeURIComponent((window.__portalUser&&window.__portalUser.name)||'')+'&t='+Date.now();}} if(mod==='tarefas'&&window.__portalUser){
     /* 09/09: carrega o app de Reuniões só quando abre, sempre com cache-buster,
        pra equipe pegar a versão nova sem precisar de refresh forçado. */
