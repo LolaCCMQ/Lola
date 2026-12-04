@@ -2797,7 +2797,7 @@ async function cruzCalcular(){
     h += `<h3 class="fr" style="margin:22px 0 4px;font-size:17px">Saídas de estoque para eventos</h3><div class="date" style="margin-bottom:10px">Lançadas no app Saída de Estoque com destino “Evento”. Não são venda do Bitbar, mas saíram do estoque — por isso entram como saída na conta de cada item.</div>`+
       Object.keys(g).map(k=>{ const it=g[k]; const [d,obs]=k.split('|'); const tot=it.reduce((a,x)=>a+(+x.valor||0),0);
         return `<div class="lc"><div class="r1"><div style="min-width:0"><div class="memo">${cruzD(d)} · ${esc(obs||'Evento')}</div><div class="date" style="line-height:1.5">`+
-          it.map(x=>`${esc(x.item)}: ${cruzFmtN(+x.q)} ${esc(x.u||'')}${(x.qc!=null&&String(x.u).toLowerCase()!==String(x.un).toLowerCase())?` (= ${cruzQ(x.qc,x.un)})`:''}${x.insumo?'':' <span style="color:var(--amber)">· não achei o insumo</span>'}`).join(' · ')+
+          it.map(x=>`${esc(x.item)}: ${cruzFmtN(+x.q)} ${esc(x.u||'')}${(x.qc!=null&&String(x.u).toLowerCase().replace(/^und$/,'un')!==String(x.un).toLowerCase().replace(/^und$/,'un'))?` (= ${cruzQ(x.qc,x.un)})`:''}${x.insumo?'':' <span style="color:var(--amber)">· não achei o insumo</span>'}`).join(' · ')+
           `</div></div><div class="amt">${tot?brl(tot):''}</div></div></div>`; }).join('');
   }
   if(r.sem_compra&&r.sem_compra.length){
