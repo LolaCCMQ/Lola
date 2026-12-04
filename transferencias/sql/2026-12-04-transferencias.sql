@@ -87,7 +87,7 @@ create policy "portal transf" on public.lola_transferencias for all to anon, aut
 drop policy if exists "portal transf itens" on public.lola_transferencias_itens;
 create policy "portal transf itens" on public.lola_transferencias_itens for all to anon, authenticated using (true) with check (true);
 grant select, insert, update, delete on public.lola_transferencias, public.lola_transferencias_itens to anon, authenticated;
-grant usage, select on all sequences in schema public to anon, authenticated;
+grant usage, select on sequence public.lola_transferencias_numero_seq to anon, authenticated;
 
 -- 2) TRAVAS (CHECK) — acrescenta os valores novos sem apagar os antigos ----------
 do $$
@@ -404,7 +404,7 @@ revoke execute on function public._transf_mov(text, uuid, numeric, text, numeric
   public._transf_desmov(text, numeric), public._transf_custo(text, uuid) from anon, authenticated, public;
 
 -- 4) FINANCEIRO: por mês, quanto cada unidade mandou (crédito) e recebeu (débito) -------
-create or replace view public.lola_transferencias_fin as
+create or replace view public.lola_transferencias_fin with (security_invoker = on) as
 select to_char(data, 'YYYY-MM') as mes, origem, destino, count(*) as qtd_transf,
        sum(valor_total) as valor, sum(custo_total) as custo, sum(valor_total - custo_total) as margem
   from public.lola_transferencias
