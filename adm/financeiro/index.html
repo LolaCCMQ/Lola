@@ -310,7 +310,7 @@ section.view{display:none} section.view.on{display:block}
       <div class="note"><b>Venda × Compra — como ler.</b> Para cada insumo a conta é:<br>
       <b>Saiu do estoque</b> = estoque contado no início + o que entrou (notas e entradas manuais) − estoque contado no fim.<br>
       <b>As vendas explicam</b> = quanto os produtos vendidos no Bitbar deveriam ter gasto, pelas fichas técnicas (bebidas e vinhos: 1 vendido = 1 que sai).<br>
-      Se <b>saiu mais do que as vendas explicam</b>, a diferença foi embora sem venda: perda, desperdício, porção maior que a ficha, consumo da equipe, cortesia não lançada ou erro de contagem/cadastro. Os descartes registrados no portal já são descontados.</div>
+      Se <b>saiu mais do que as vendas explicam</b>, a diferença foi embora sem venda: perda, desperdício, porção maior que a ficha, consumo da equipe, cortesia não lançada ou erro de contagem/cadastro. Os descartes registrados no portal e as saídas para eventos (app Saída de Estoque) já são descontados.</div>
       <div class="lancFilters">
         <div class="monthsel"><span class="lblcap">De</span><input type="date" id="cruzIni" style="border:1px solid var(--border);border-radius:var(--r-btn);padding:9px 11px;font-weight:600;flex:1;min-height:44px;background:#fff"></div>
         <div class="monthsel"><span class="lblcap">Até</span><input type="date" id="cruzFim" style="border:1px solid var(--border);border-radius:var(--r-btn);padding:9px 11px;font-weight:600;flex:1;min-height:44px;background:#fff"></div>
@@ -2738,12 +2738,12 @@ function cruzRow(o){
   let l1, l2, dir;
   if(o.com_cont){
     l1=`Estoque em ${cruzD(o.ini_d)}: <b>${cruzQ(o.ini,un)}</b> · entrou: <b>+${cruzQ(o.comp,un)}</b> · estoque em ${cruzD(o.fim_d)}: <b>${cruzQ(o.fim,un)}</b> → <b>saiu do estoque: ${cruzQ(o.saiu,un)}</b>`;
-    l2=`As vendas explicam <b>${cruzQ(o.teo,un)}</b>`+(o.descarte>0?` · descartes registrados: ${cruzQ(o.descarte,un)}`:'');
+    l2=`As vendas explicam <b>${cruzQ(o.teo,un)}</b>`+(o.evento>0?` · saída p/ evento: <b>${cruzQ(o.evento,un)}</b>`:'')+(o.descarte>0?` · descartes registrados: ${cruzQ(o.descarte,un)}`:'');
     if(dif>tol) dir=`<div class="amt neg">${cruzQ(dif,un)} a mais</div><div class="date" style="text-align:right">${o.dif_rs?'≈ '+brl(o.dif_rs)+' · ':''}saíram sem venda</div>`;
     else if(dif<-tol) dir=`<div class="amt" style="color:var(--amber)">${cruzQ(-dif,un)} a menos</div><div class="date" style="text-align:right">vendeu mais do que saiu<br>(ficha maior que o real ou contagem errada)</div>`;
     else dir=`<div class="amt pos">bateu ✓</div>`;
   } else {
-    l1=`Entrou no período: <b>${cruzQ(o.comp,un)}</b> · as vendas explicam <b>${cruzQ(o.teo,un)}</b>`;
+    l1=`Entrou no período: <b>${cruzQ(o.comp,un)}</b> · as vendas explicam <b>${cruzQ(o.teo,un)}</b>`+(o.evento>0?` · saída p/ evento: <b>${cruzQ(o.evento,un)}</b>`:'');
     l2=`<span style="color:var(--amber)">Sem contagem de estoque no início e no fim — a diferença pode estar parada no estoque.</span>`;
     dir= dif>tol ? `<div class="amt" style="color:var(--amber)">comprou ${cruzQ(dif,un)} a mais</div><div class="date" style="text-align:right">${o.dif_rs?'≈ '+brl(o.dif_rs):''}</div>` : `<div class="amt pos">ok</div>`;
   }
@@ -2751,12 +2751,12 @@ function cruzRow(o){
   return `<div class="lc"><div class="r1"><div style="min-width:0"><div class="memo">${esc(o.nome)}</div>
     <div class="date" style="line-height:1.5">${l1}<br>${l2}${extra}</div></div><div style="flex-shrink:0;max-width:42%">${dir}</div></div></div>`;
 }
-function cruzRowPP(o){ const un=o.un; const dif=(+o.real||0)-(+o.teo||0); const tol=Math.max(1,Math.abs(+o.teo||0)*0.05);
+function cruzRowPP(o){ const un=o.un; const dif=(+o.real||0)-(+o.teo||0)-(+o.evento||0); const tol=Math.max(1,Math.abs(+o.teo||0)*0.05);
   const dir= dif>tol?`<div class="amt neg">${cruzQ(dif,un)} a mais</div><div class="date" style="text-align:right">${o.excesso?'≈ '+brl(o.excesso):''}</div>`
            : dif<-tol?`<div class="amt" style="color:var(--amber)">${cruzQ(-dif,un)} a menos</div><div class="date" style="text-align:right">vendeu mais do que recebeu</div>`
            : `<div class="amt pos">bateu ✓</div>`;
   return `<div class="lc"><div class="r1"><div style="min-width:0"><div class="memo">${esc(o.nome)}</div>
-    <div class="date" style="line-height:1.5">Recebeu da Central: <b>${cruzQ(o.real,un)}</b>${o.valor?' ('+brl(o.valor)+')':''} · as vendas explicam <b>${cruzQ(o.teo,un)}</b><br><span style="color:var(--mut)">Ainda sem contagem dos pré-preparos — sobra pode estar no freezer.</span></div></div><div style="flex-shrink:0;max-width:42%">${dir}</div></div></div>`; }
+    <div class="date" style="line-height:1.5">Recebeu da Central: <b>${cruzQ(o.real,un)}</b>${o.valor?' ('+brl(o.valor)+')':''} · as vendas explicam <b>${cruzQ(o.teo,un)}</b>${o.evento>0?` · saída p/ evento: <b>${cruzQ(o.evento,un)}</b>`:''}<br><span style="color:var(--mut)">Ainda sem contagem dos pré-preparos — sobra pode estar no freezer.</span></div></div><div style="flex-shrink:0;max-width:42%">${dir}</div></div></div>`; }
 function cruzBloco(titulo,sub,itens,fn,limite){ limite=limite||15;
   if(!itens||!itens.length) return '';
   const tot=itens.reduce((a,x)=>a+((x.com_cont&&x.dif_rs>0)?x.dif_rs:0),0);
@@ -2788,10 +2788,18 @@ async function cruzCalcular(){
       <div><div class="v">${brl(s.compras||0)}</div><div class="k">Compras (entradas)</div></div>
       <div><div class="v">${brl(s.central||0)}</div><div class="k">Recebido da Central</div></div>
       <div><div class="v">${s.venda?(100*((s.compras||0)+(s.central||0))/s.venda).toFixed(1)+'%':'—'}</div><div class="k">Compras / venda</div></div>
-    </div>`+(s.itens_com_contagem?`<div class="note" style="background:var(--negBg);border-color:#f0c9c4;color:var(--ink)"><b>${brl(s.sumiu_rs||0)}</b> em insumos saíram do estoque sem venda que explique, nos ${s.itens_com_contagem} itens que têm contagem em ${cruzD(s.contagem_ini)} e em ${cruzD(s.contagem_fim)}.`+(s.itens_sem_contagem?` Outros ${s.itens_sem_contagem} itens não foram contados e aparecem só como compra × venda.`:'')+`</div>`:`<div class="note" style="background:var(--amberBg);border-color:#ecd9ac;color:var(--amber)">Não achei contagem de estoque no início e no fim desse período. Sem ela, a conta é só compras × vendas — o que sobrou pode estar parado no estoque. Para a conta completa, faça uma contagem no último dia do mês.</div>`);
+    </div>`+(s.itens_com_contagem?`<div class="note" style="background:var(--negBg);border-color:#f0c9c4;color:var(--ink)"><b>${brl(s.sumiu_rs||0)}</b> em insumos saíram do estoque sem venda que explique, nos ${s.itens_com_contagem} itens que têm contagem em ${cruzD(s.contagem_ini)} e em ${cruzD(s.contagem_fim)}.`+(s.itens_sem_contagem?` Outros ${s.itens_sem_contagem} itens não foram contados e aparecem só como compra × venda.`:'')+`</div>`+(s.eventos_saidas?`<div class="note">Saídas de estoque para eventos no período: <b>${s.eventos_saidas}</b> (≈ ${brl(s.eventos_rs||0)}) — já descontadas da conta acima. Detalhe no fim da página.</div>`:''):`<div class="note" style="background:var(--amberBg);border-color:#ecd9ac;color:var(--amber)">Não achei contagem de estoque no início e no fim desse período. Sem ela, a conta é só compras × vendas — o que sobrou pode estar parado no estoque. Para a conta completa, faça uma contagem no último dia do mês.</div>`);
   h += cruzBloco('Bebidas e vinhos (vendidos como chegam)','1 vendido = 1 que sai do estoque. É a conta mais confiável.', r.direto, cruzRow);
   h += cruzBloco('Pré-preparos da Central','O que o CCMQ recebeu da Central × o que os pratos vendidos pedem pelas fichas.', r.central, cruzRowPP);
   h += cruzBloco('Insumos das receitas','Atenção: se o insumo também vai em produto ainda sem ficha (cafés, sucos, taças de vinho), a diferença aparece maior do que é — veja a lista “Vendidos sem ficha” mais abaixo.', r.insumos, cruzRow, 20);
+  if(r.eventos&&r.eventos.length){
+    const g={}; r.eventos.forEach(e=>{ const k=e.d+'|'+(e.obs||''); (g[k]=g[k]||[]).push(e); });
+    h += `<h3 class="fr" style="margin:22px 0 4px;font-size:17px">Saídas de estoque para eventos</h3><div class="date" style="margin-bottom:10px">Lançadas no app Saída de Estoque com destino “Evento”. Não são venda do Bitbar, mas saíram do estoque — por isso entram como saída na conta de cada item.</div>`+
+      Object.keys(g).map(k=>{ const it=g[k]; const [d,obs]=k.split('|'); const tot=it.reduce((a,x)=>a+(+x.valor||0),0);
+        return `<div class="lc"><div class="r1"><div style="min-width:0"><div class="memo">${cruzD(d)} · ${esc(obs||'Evento')}</div><div class="date" style="line-height:1.5">`+
+          it.map(x=>`${esc(x.item)}: ${cruzFmtN(+x.q)} ${esc(x.u||'')}${(x.qc!=null&&String(x.u).toLowerCase()!==String(x.un).toLowerCase())?` (= ${cruzQ(x.qc,x.un)})`:''}${x.insumo?'':' <span style="color:var(--amber)">· não achei o insumo</span>'}`).join(' · ')+
+          `</div></div><div class="amt">${tot?brl(tot):''}</div></div></div>`; }).join('');
+  }
   if(r.sem_compra&&r.sem_compra.length){
     h += `<h3 class="fr" style="margin:22px 0 4px;font-size:17px">Na ficha, mas sem compra no período</h3><div class="date" style="margin-bottom:10px">Normalmente é cadastro duplicado: a ficha aponta para um insumo e a nota entra em outro. Unificar resolve.</div>`+
       r.sem_compra.slice(0,25).map(o=>`<div class="lc"><div class="memo">${esc(o.nome)}</div><div class="date">Fichas pedem ${cruzQtd(o.teo,o.un)}${o.teo_rs?' (~'+brl(o.teo_rs)+')':''}${o.parecido?` · compras entraram como <b>${esc(o.parecido)}</b>?`:''}</div></div>`).join('');
