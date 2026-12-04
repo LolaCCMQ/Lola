@@ -307,7 +307,10 @@ section.view{display:none} section.view.on{display:block}
 
     <!-- VENDA × COMPRA (23/11) — cruza vendas do Bitbar com fichas técnicas, compras e pedidos à Central -->
     <section class="view" id="v-cruz">
-      <div class="note"><b>Venda × Compra.</b> Pega o que foi vendido no Bitbar, aplica as fichas técnicas e compara com o que entrou de compras (notas + entradas manuais) e com o que veio da Central. <b>Fator 1,00×</b> = comprou exatamente o que as vendas explicam; acima de 1,3× merece olhar.</div>
+      <div class="note"><b>Venda × Compra — como ler.</b> Para cada insumo a conta é:<br>
+      <b>Saiu do estoque</b> = estoque contado no início + o que entrou (notas e entradas manuais) − estoque contado no fim.<br>
+      <b>As vendas explicam</b> = quanto os produtos vendidos no Bitbar deveriam ter gasto, pelas fichas técnicas (bebidas e vinhos: 1 vendido = 1 que sai).<br>
+      Se <b>saiu mais do que as vendas explicam</b>, a diferença foi embora sem venda: perda, desperdício, porção maior que a ficha, consumo da equipe, cortesia não lançada ou erro de contagem/cadastro. Os descartes registrados no portal já são descontados.</div>
       <div class="lancFilters">
         <div class="monthsel"><span class="lblcap">De</span><input type="date" id="cruzIni" style="border:1px solid var(--border);border-radius:var(--r-btn);padding:9px 11px;font-weight:600;flex:1;min-height:44px;background:#fff"></div>
         <div class="monthsel"><span class="lblcap">Até</span><input type="date" id="cruzFim" style="border:1px solid var(--border);border-radius:var(--r-btn);padding:9px 11px;font-weight:600;flex:1;min-height:44px;background:#fff"></div>
@@ -2726,19 +2729,41 @@ function cruzQtd(v,un){ un=(un||'').toLowerCase();
 function cruzRazaoChip(r){ if(r==null) return '';
   const c = r>=1.3?['var(--neg)','var(--negBg)'] : r<0.8?['var(--amber)','var(--amberBg)'] : ['var(--pos)','var(--posBg)'];
   return `<span class="compchip" style="color:${c[0]};background:${c[1]};border-color:transparent">${(+r).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}×</span>`; }
-function cruzRow(o,opts){ opts=opts||{};
-  const exc=o.excesso; const excTxt = exc==null?'':(exc>0?`<div class="amt neg">+${brl(exc)}</div><div class="date" style="text-align:right">a mais</div>`:(exc<-50?`<div class="amt" style="color:var(--amber)">${brl(exc)}</div><div class="date" style="text-align:right">faltou</div>`:`<div class="amt pos">ok</div>`));
-  return `<div class="lc"><div class="r1"><div style="min-width:0">
-      <div class="memo">${esc(o.nome)} ${cruzRazaoChip(o.razao)}</div>
-      <div class="date">Vendas explicam <b>${cruzQtd(o.teo,o.un)}</b> · ${opts.realLbl||'entrou'} <b>${cruzQtd(o.real,o.un)}</b>${o.transf>0?` · ${cruzQtd(o.transf,o.un)} transferido p/ outra unidade (já descontado)`:''}${o.valor?` · gasto ${brl(o.valor)}`:''}${o.sem_conv>0?' · <span style="color:var(--amber)">unidade da ficha difere do cadastro</span>':''}</div>
-    </div><div style="flex-shrink:0">${excTxt}</div></div></div>`; }
-function cruzBloco(titulo,sub,itens,opts,limite){ limite=limite||15;
+function cruzQ(v,un){ if(v==null) return '—'; const u=(un||'').toLowerCase(); const n=+v;
+  if(u==='un'||u==='und'||u==='cx'||u==='pct') return Math.round(n).toLocaleString('pt-BR')+' '+(u==='und'?'un':u);
+  return cruzQtd(n,un); }
+function cruzD(d){ if(!d) return ''; const [y,m,dd]=String(d).split('-'); return dd+'/'+m; }
+function cruzRow(o){
+  const un=o.un; const dif=+o.dif||0; const tol=Math.max(0.5,Math.abs(+o.teo||0)*0.05);
+  let l1, l2, dir;
+  if(o.com_cont){
+    l1=`Estoque em ${cruzD(o.ini_d)}: <b>${cruzQ(o.ini,un)}</b> · entrou: <b>+${cruzQ(o.comp,un)}</b> · estoque em ${cruzD(o.fim_d)}: <b>${cruzQ(o.fim,un)}</b> → <b>saiu do estoque: ${cruzQ(o.saiu,un)}</b>`;
+    l2=`As vendas explicam <b>${cruzQ(o.teo,un)}</b>`+(o.descarte>0?` · descartes registrados: ${cruzQ(o.descarte,un)}`:'');
+    if(dif>tol) dir=`<div class="amt neg">${cruzQ(dif,un)} a mais</div><div class="date" style="text-align:right">${o.dif_rs?'≈ '+brl(o.dif_rs)+' · ':''}saíram sem venda</div>`;
+    else if(dif<-tol) dir=`<div class="amt" style="color:var(--amber)">${cruzQ(-dif,un)} a menos</div><div class="date" style="text-align:right">vendeu mais do que saiu<br>(ficha maior que o real ou contagem errada)</div>`;
+    else dir=`<div class="amt pos">bateu ✓</div>`;
+  } else {
+    l1=`Entrou no período: <b>${cruzQ(o.comp,un)}</b> · as vendas explicam <b>${cruzQ(o.teo,un)}</b>`;
+    l2=`<span style="color:var(--amber)">Sem contagem de estoque no início e no fim — a diferença pode estar parada no estoque.</span>`;
+    dir= dif>tol ? `<div class="amt" style="color:var(--amber)">comprou ${cruzQ(dif,un)} a mais</div><div class="date" style="text-align:right">${o.dif_rs?'≈ '+brl(o.dif_rs):''}</div>` : `<div class="amt pos">ok</div>`;
+  }
+  const extra=(o.transf>0?` · ${cruzQ(o.transf,un)} transferido p/ outra unidade (já descontado)`:'')+(o.sem_conv>0?' · <span style="color:var(--amber)">unidade da ficha diferente do cadastro</span>':'');
+  return `<div class="lc"><div class="r1"><div style="min-width:0"><div class="memo">${esc(o.nome)}</div>
+    <div class="date" style="line-height:1.5">${l1}<br>${l2}${extra}</div></div><div style="flex-shrink:0;max-width:42%">${dir}</div></div></div>`;
+}
+function cruzRowPP(o){ const un=o.un; const dif=(+o.real||0)-(+o.teo||0); const tol=Math.max(1,Math.abs(+o.teo||0)*0.05);
+  const dir= dif>tol?`<div class="amt neg">${cruzQ(dif,un)} a mais</div><div class="date" style="text-align:right">${o.excesso?'≈ '+brl(o.excesso):''}</div>`
+           : dif<-tol?`<div class="amt" style="color:var(--amber)">${cruzQ(-dif,un)} a menos</div><div class="date" style="text-align:right">vendeu mais do que recebeu</div>`
+           : `<div class="amt pos">bateu ✓</div>`;
+  return `<div class="lc"><div class="r1"><div style="min-width:0"><div class="memo">${esc(o.nome)}</div>
+    <div class="date" style="line-height:1.5">Recebeu da Central: <b>${cruzQ(o.real,un)}</b>${o.valor?' ('+brl(o.valor)+')':''} · as vendas explicam <b>${cruzQ(o.teo,un)}</b><br><span style="color:var(--mut)">Ainda sem contagem dos pré-preparos — sobra pode estar no freezer.</span></div></div><div style="flex-shrink:0;max-width:42%">${dir}</div></div></div>`; }
+function cruzBloco(titulo,sub,itens,fn,limite){ limite=limite||15;
   if(!itens||!itens.length) return '';
-  const tot=itens.reduce((s,x)=>s+(x.excesso>0?x.excesso:0),0);
+  const tot=itens.reduce((a,x)=>a+((x.com_cont&&x.dif_rs>0)?x.dif_rs:0),0);
   const id='cz'+Math.random().toString(36).slice(2,8);
-  const vis=itens.slice(0,limite).map(x=>cruzRow(x,opts)).join('');
-  const resto=itens.length>limite?`<div id="${id}" style="display:none">${itens.slice(limite).map(x=>cruzRow(x,opts)).join('')}</div><button class="btn g" style="width:100%;margin-bottom:12px" onclick="document.getElementById('${id}').style.display='block';this.remove()">Ver mais ${itens.length-limite}</button>`:'';
-  return `<h3 class="fr" style="margin:22px 0 4px;font-size:17px">${titulo} <span style="font-size:13px;color:var(--neg);font-family:inherit">${tot>0?'· '+brl(tot)+' a mais':''}</span></h3>
+  const vis=itens.slice(0,limite).map(fn).join('');
+  const resto=itens.length>limite?`<div id="${id}" style="display:none">${itens.slice(limite).map(fn).join('')}</div><button class="btn g" style="width:100%;margin-bottom:12px" onclick="document.getElementById('${id}').style.display='block';this.remove()">Ver mais ${itens.length-limite}</button>`:'';
+  return `<h3 class="fr" style="margin:22px 0 4px;font-size:17px">${titulo}${tot>0?` <span style="font-size:13px;color:var(--neg);font-family:inherit">· ${brl(tot)} saíram sem venda</span>`:''}</h3>
     <div class="date" style="margin-bottom:10px">${sub}</div>${vis}${resto}`; }
 function cruzPeriodo(meses){ const d=new Date(); const fim=new Date(d.getFullYear(),d.getMonth(),0); const ini=new Date(fim.getFullYear(),fim.getMonth()-(meses-1),1);
   const f=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
@@ -2763,10 +2788,10 @@ async function cruzCalcular(){
       <div><div class="v">${brl(s.compras||0)}</div><div class="k">Compras (entradas)</div></div>
       <div><div class="v">${brl(s.central||0)}</div><div class="k">Recebido da Central</div></div>
       <div><div class="v">${s.venda?(100*((s.compras||0)+(s.central||0))/s.venda).toFixed(1)+'%':'—'}</div><div class="k">Compras / venda</div></div>
-    </div>`;
-  h += cruzBloco('Vendidos como chegam','Bebidas, vinhos e itens de revenda: 1 vendido = 1 comprado. É o cruzamento mais confiável.', r.direto, {realLbl:'entrou'});
-  h += cruzBloco('Pré-preparos da Central','O que o CCMQ recebeu da Central × o que as fichas dos pratos vendidos pedem.', r.central, {realLbl:'recebeu'});
-  h += cruzBloco('Insumos das receitas','Compras × consumo pelas fichas. Atenção: se um insumo também é usado em produto sem ficha (cafés, sucos, taças), o fator aparece mais alto do que é.', r.insumos, {}, 20);
+    </div>`+(s.itens_com_contagem?`<div class="note" style="background:var(--negBg);border-color:#f0c9c4;color:var(--ink)"><b>${brl(s.sumiu_rs||0)}</b> em insumos saíram do estoque sem venda que explique, nos ${s.itens_com_contagem} itens que têm contagem em ${cruzD(s.contagem_ini)} e em ${cruzD(s.contagem_fim)}.`+(s.itens_sem_contagem?` Outros ${s.itens_sem_contagem} itens não foram contados e aparecem só como compra × venda.`:'')+`</div>`:`<div class="note" style="background:var(--amberBg);border-color:#ecd9ac;color:var(--amber)">Não achei contagem de estoque no início e no fim desse período. Sem ela, a conta é só compras × vendas — o que sobrou pode estar parado no estoque. Para a conta completa, faça uma contagem no último dia do mês.</div>`);
+  h += cruzBloco('Bebidas e vinhos (vendidos como chegam)','1 vendido = 1 que sai do estoque. É a conta mais confiável.', r.direto, cruzRow);
+  h += cruzBloco('Pré-preparos da Central','O que o CCMQ recebeu da Central × o que os pratos vendidos pedem pelas fichas.', r.central, cruzRowPP);
+  h += cruzBloco('Insumos das receitas','Atenção: se o insumo também vai em produto ainda sem ficha (cafés, sucos, taças de vinho), a diferença aparece maior do que é — veja a lista “Vendidos sem ficha” mais abaixo.', r.insumos, cruzRow, 20);
   if(r.sem_compra&&r.sem_compra.length){
     h += `<h3 class="fr" style="margin:22px 0 4px;font-size:17px">Na ficha, mas sem compra no período</h3><div class="date" style="margin-bottom:10px">Normalmente é cadastro duplicado: a ficha aponta para um insumo e a nota entra em outro. Unificar resolve.</div>`+
       r.sem_compra.slice(0,25).map(o=>`<div class="lc"><div class="memo">${esc(o.nome)}</div><div class="date">Fichas pedem ${cruzQtd(o.teo,o.un)}${o.teo_rs?' (~'+brl(o.teo_rs)+')':''}${o.parecido?` · compras entraram como <b>${esc(o.parecido)}</b>?`:''}</div></div>`).join('');
@@ -2777,7 +2802,7 @@ async function cruzCalcular(){
   }
   if(r.compra_sem_uso&&r.compra_sem_uso.length){
     h += `<h3 class="fr" style="margin:22px 0 4px;font-size:17px">Comprados sem venda que explique</h3><div class="date" style="margin-bottom:10px">Insumos que entraram mas nenhuma ficha nem venda usa. Pode ser limpeza/consumo interno, produto sem ficha ou cadastro duplicado.</div>`+
-      r.compra_sem_uso.slice(0,25).map(o=>`<div class="lc"><div class="r1"><div><div class="memo">${esc(o.nome)}</div><div class="date">${esc(o.categoria||'')} · ${cruzQtd(o.real,o.un)}</div></div><div class="amt neg">${brl(o.valor||0)}</div></div></div>`).join('');
+      r.compra_sem_uso.slice(0,25).map(o=>`<div class="lc"><div class="r1"><div><div class="memo">${esc(o.nome)}</div><div class="date">${esc(o.categoria||'')} · entrou ${cruzQ(o.real,o.un)}${(o.saiu!=null)?` · estoque ${cruzD(o.ini_d)}: ${cruzQ(o.ini,o.un)} → ${cruzD(o.fim_d)}: ${cruzQ(o.fim,o.un)} · saiu ${cruzQ(o.saiu,o.un)}`:''}</div></div><div class="amt neg">${brl(o.valor||0)}</div></div></div>`).join('');
   }
   $('#cruzBody').innerHTML=h;
 }
@@ -2982,7 +3007,7 @@ async function bbCobertura(){
   const ini=$('#cruzIni').value, fim=$('#cruzFim').value; if(!ini||!fim){ el.textContent='—'; return; }
   try{ const r=await api('rpc/bitbar_dias_sem_produto',{method:'POST',body:JSON.stringify({p_unidade:'CCMQ',p_ini:ini,p_fim:fim})});
     const falt=(r&&r.sem_produto)||[];
-    el.innerHTML = `${r.com_produto||0} de ${r.dias_venda||0} dias do período têm os produtos importados`+((r.meses&&r.meses.length)?` (mês inteiro pelo Excel: ${r.meses.join(', ')})`:'')+'.' +
+    el.innerHTML = `${r.com_produto||0} de ${r.dias_venda||0} dias do período têm os produtos importados`+((r.meses&&r.meses.length)?` (mês inteiro carregado: ${r.meses.join(', ')})`:'')+'.' +
       (falt.length?` <span style="color:var(--amber)">Faltam: ${falt.slice(0,25).map(bbDataBR).join(', ')}${falt.length>25?' …':''}</span>`:' <span style="color:var(--pos)">Período completo ✓</span>');
   }catch(e){ el.textContent='Não consegui verificar os dias: '+String(e.message||e).slice(0,120); } }
 async function bbImportar(files){
