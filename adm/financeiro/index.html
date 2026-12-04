@@ -320,7 +320,7 @@ section.view{display:none} section.view.on{display:block}
       </div>
       <div class="note" id="bbBox" style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center">
         <div style="flex:1;min-width:220px"><b>Relatórios do Bitbar</b><br><span id="bbCob">—</span>
-          <div style="font-size:11.5px;margin-top:4px;color:var(--mut)"><b>Vendas do dia:</b> PDF “Venda Diária” (um arquivo traz o mês inteiro) · <b>Produtos vendidos:</b> PDF “Venda de Produtos” ou planilha Excel</div></div>
+          <div style="font-size:11.5px;margin-top:4px;color:var(--mut)"><b>Vendas do dia:</b> PDF “Venda Diária” (um arquivo traz o mês inteiro) · <b>Produtos vendidos:</b> PDF “Venda de Produtos” (do dia ou ABC do mês) ou planilha Excel</div></div>
         <button class="chip" id="bbBtn" style="color:var(--vinho);border-color:var(--vinho);font-weight:700"><i class="ph-duotone ph-file-arrow-up"></i> Importar do Bitbar (PDF ou Excel)</button>
         <input type="file" id="bbFile" accept=".pdf,application/pdf,.xlsx,.xls,.csv" multiple style="display:none">
         <div id="bbLog" style="flex-basis:100%;font-size:12px"></div>
@@ -2932,6 +2932,36 @@ function bbParseExcelBitbar(rows){
   return lista;
 }
 
+// "Venda de Produtos - ABC de Quantidade" (Bitbar): um período qualquer, sem grupos
+function bbParseAbc(linhas){
+  const txt=linhas.slice(0,8).map(l=>l.map(i=>i.s).join(' ')).join('\n');
+  if(!/ABC de Quantidade|ABC de Valor/i.test(txt)) return null;
+  const m=txt.match(/de (\d\d)\/(\d\d)\/(\d{4}) até (\d\d)\/(\d\d)\/(\d{4})/); if(!m) throw new Error('não achei o período do relatório ABC');
+  const ini=m[3]+'-'+m[2]+'-'+m[1], fim=m[6]+'-'+m[5]+'-'+m[4];
+  const unidade=/Lola CCMQ/i.test(txt)?'CCMQ':(/MAC/i.test(txt)?'MAC':'CCMQ');
+  const hdr=linhas.find(l=>l.some(i=>i.s==='Cód')&&l.some(i=>i.s==='Custo')); if(!hdr) throw new Error('não achei o cabeçalho do relatório ABC');
+  const h=hdr.filter(i=>/^(unit\. médio|Custo|Qtde|Valor|Total)$/.test(i.s)).sort((a,b)=>a.x-b.x);
+  const ordem=['media','custo','pesag','cancel','cort','vQ','vV','vcQ','vcV','pct'];
+  if(h.length!==ordem.length) throw new Error('layout do relatório ABC diferente do esperado ('+h.length+' colunas)');
+  const cols=h.map((c,i)=>({k:ordem[i],xe:c.x+c.w})); const xNome=h[0].x-4;
+  const num=s=>s.includes(',')?parseFloat(s.replace(/\./g,'').replace(',','.')):parseFloat(s);
+  const NUM=/^-?\d[\d.,]*$/; const itens=[]; let totalPdf=null;
+  for(const l of linhas){
+    const s0=l[0]?l[0].s:'';
+    if(/Total geral/i.test(l.map(i=>i.s).join(' '))){ const v=l.find(i=>NUM.test(i.s)&&Math.abs(i.x+i.w-cols[6].xe)<8); if(v) totalPdf=num(v.s); continue; }
+    if(!/^\d{1,5}$/.test(s0)||l[0].x+l[0].w>58) continue;
+    const nome=l.slice(1).filter(i=>i.x<xNome).map(i=>i.s).join(' ').trim();
+    const val={}; l.slice(1).filter(i=>i.x>=xNome&&NUM.test(i.s)).forEach(n=>{ const xe=n.x+n.w; let b=null,bd=1e9; cols.forEach(c=>{const d=Math.abs(c.xe-xe); if(d<bd){bd=d;b=c.k;}}); val[b]=num(n.s); });
+    const g=k=>val[k]==null?0:val[k];
+    if(!g('vQ')&&!g('cort')&&!g('cancel')) continue;
+    itens.push({cod:parseInt(s0,10), produto:nome, grupo:null, qtde:g('vQ'), valor:g('vV'), qtde_cortesia:g('cort'), qtde_cancelada:g('cancel'), custo_total:g('custo')||null});
+  }
+  if(!itens.length) throw new Error('não encontrei produtos no relatório ABC');
+  const soma=itens.reduce((a,i)=>a+i.valor,0); const erros=[];
+  if(totalPdf!=null && Math.abs(soma-totalPdf)>2) erros.push('soma lida '+soma.toFixed(2)+' × total do PDF '+totalPdf.toFixed(2));
+  return {tipo:'abc', ini, fim, unidade, itens, totalPdf, erros};
+}
+
 let _xlsxP=null;
 function bbLoadXlsx(){ if(window.XLSX) return Promise.resolve(window.XLSX); if(_xlsxP) return _xlsxP;
   _xlsxP=new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -2991,7 +3021,20 @@ async function bbImportar(files){
       } else {
         const lib=await bbLoadPdfJs(); const pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
         const lsx=await bbLinhasPdf(pdf); const txt=lsx.slice(0,6).map(l=>l.map(i=>i.s).join(' ')).join(' ');
-        if(/Venda Di[aá]ria/i.test(txt)){
+        const abc=bbParseAbc(lsx);
+        if(abc){
+          if(abc.unidade!=='CCMQ') throw new Error('esse relatório é de outra unidade ('+abc.unidade+')');
+          if(abc.erros.length) throw new Error('a soma dos produtos não bateu com o total do PDF, não gravei: '+abc.erros.join('; '));
+          if(abc.ini===abc.fim){
+            const res=await api('rpc/bitbar_importar_produtos',{method:'POST',body:JSON.stringify({p_data:abc.ini,p_unidade:'CCMQ',p_itens:abc.itens.map(i=>({...i,grupo:null})),p_fonte:'upload-pdf-abc'})});
+            msg=`✓ <b>Produtos ${bbDataBR(abc.ini)}</b>: ${abc.itens.length} produtos, ${brl(res.total_produtos||0)}`;
+          } else {
+            const res=await api('rpc/bitbar_importar_periodo',{method:'POST',body:JSON.stringify({p_unidade:'CCMQ',p_ini:abc.ini,p_fim:abc.fim,p_itens:abc.itens,p_fonte:'upload-pdf-abc'})});
+            const dif=res.venda_dias?Math.abs((res.total_produtos||0)-res.venda_dias)/res.venda_dias:null;
+            msg=`✓ <b>Produtos de ${bbDataBR(abc.ini)} a ${bbDataBR(abc.fim)}</b>: ${res.produtos} produtos, ${brl(res.total_produtos||0)} (bate com o total do PDF)`+
+              (res.venda_dias?` · o “Venda Diária” do período soma ${brl(res.venda_dias)} (${res.dias_com_venda} dias)`+(dif>0.02?' <span style="color:var(--amber)">— diferença acima de 2%: suba o PDF “Venda Diária” desse mês para completar os dias</span>':' — bate ✓'):' · <span style="color:var(--amber)">suba também o PDF “Venda Diária” desse mês</span>');
+          }
+        } else if(/Venda Di[aá]ria/i.test(txt)){
           const r=bbParseDiaria(lsx); if(r.unidade!=='CCMQ') throw new Error('esse relatório é de outra unidade ('+r.unidade+')');
           if(!r.dias.length) throw new Error('não encontrei dias com venda nesse PDF');
           const res=await api('rpc/bitbar_importar_dias',{method:'POST',body:JSON.stringify({p_unidade:'CCMQ',p_dias:r.dias,p_fonte:'upload-pdf'})});
