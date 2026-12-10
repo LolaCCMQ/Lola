@@ -474,6 +474,14 @@ async function api(path,opt){ await lolaEnsure(); H=lolaHeaders(); // token do u
     const txt=await r.text(); return txt?JSON.parse(txt):[];
   }
   throw lastErr||new Error('Falha de rede'); }
+/* 10/12: o servidor devolve no máximo 1000 linhas por pedido. O CCMQ já tem 4 mil+
+   lançamentos e 1,2 mil notas, então tudo antes de ~29/10 ficava de fora (ex.: o VT de
+   out/nov, pago no fim do mês anterior, sumia do Relatório). Agora busca em páginas. */
+async function apiAll(path){ const PG=1000; let out=[];
+  for(let off=0; off<200000; off+=PG){
+    const pg=await api(path+(path.includes('?')?'&':'?')+'limit='+PG+'&offset='+off);
+    out=out.concat(pg||[]); if(!pg || pg.length<PG) break; }
+  return out; }
 async function apiCount(path){ await lolaEnsure(); H=lolaHeaders();
   const r=await fetch(SB_URL+'/rest/v1/'+path,{headers:{...H,'Prefer':'count=exact','Range':'0-0'}});
   const cr=r.headers.get('content-range')||''; const m=cr.match(/\/(\d+)$/); return m?+m[1]:0; }
@@ -567,13 +575,13 @@ async function loadLanc(){
   /* 22/09: lançamentos "excluídos" que vinham do extrato voltavam a cada reimportação
      do OFX. Agora excluir marca ignorado=true (a linha continua no banco, ocupando a
      trava unit+fitid), e aqui a gente esconde os ignorados. */
-  ST.lanc=await api(`financeiro_lancamentos?unit=eq.${ST.unit}&ignorado=eq.false&select=*&order=date.desc`);
+  ST.lanc=await apiAll(`financeiro_lancamentos?unit=eq.${ST.unit}&ignorado=eq.false&select=*&order=date.desc,id.desc`);
 }
 async function loadNotas(){
-  ST.notas=((await api(`financeiro_notas?unit=eq.${ST.unit}&select=*&order=data_emissao.desc`))||[]).filter(n=>!n.oculta_entrada);
+  ST.notas=((await apiAll(`financeiro_notas?unit=eq.${ST.unit}&select=*&order=data_emissao.desc,chave.asc`))||[]).filter(n=>!n.oculta_entrada);
 }
 async function loadLinks(){
-  ST.notaLinks=await api(`financeiro_nota_lanc?unit=eq.${ST.unit}&select=*`);
+  ST.notaLinks=await apiAll(`financeiro_nota_lanc?unit=eq.${ST.unit}&select=*&order=nota_chave.asc,lanc_id.asc`);
 }
 /* vínculos N:N nota↔pagamento (tabela financeiro_nota_lanc é a fonte da verdade) */
 function notasDoLanc(lancId){ return (ST.notaLinks||[]).filter(x=>String(x.lanc_id)===String(lancId)).map(x=>x.nota_chave); }
