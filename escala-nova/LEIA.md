@@ -29,4 +29,4 @@ Supabase REST: lê por coleção e atualiza sozinho a cada 4 s; grava com upsert
 com a função `escala_nova_merge` (várias líderes editando a mesma semana não se sobrescrevem).
 
 ## Onde paramos
-- 10/12/2026 — criada. Teste no portal via `index-teste.html` antes de entrar no menu oficial.
+- 10/12/2026 — criada, tabela criada no Supabase e menu "Nova Escala" colocado no `index.html` oficial (admin e gerente). `index-nova-escala-teste.html` fica como cópia de apoio. Para desfazer: `git revert` do commit "Portal: menu Nova Escala".
