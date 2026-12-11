@@ -298,6 +298,7 @@ const saveUi=()=>lsSet('esc_ui',JSON.stringify(S.ui));
 function turnoDe(code){
   if(!code||code==='F'||code==='V')return null;
   if(code.charAt(0)==='T'){const p=code.slice(2).split('-').map(Number);return {ini:p[0],fim:p[1],custom:true};}
+  if('DIN'.indexOf(code.charAt(0))>=0&&code.charAt(1)===':'){const p=code.slice(2).split('-').map(Number);if(S.cfg.turnos[code.charAt(0)])return {ini:p[0],fim:p[1],k:code.charAt(0)};}
   const t=S.cfg.turnos[code];return t?{ini:t.ini,fim:t.fim,k:code}:null;
 }
 function horasDe(code){
