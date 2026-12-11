@@ -8,7 +8,7 @@
   --accent:#1D6B5B;--accent-fg:#FFFFFF;--accent-l:#DDEFEA;
   --warn:#8F5200;--warn-l:#FCEBCB;--err:#B3261E;--err-l:#F9DEDC;--ok:#1D6B5B;--ok-l:#DDEFEA;
   --cD:#8A5A00;--cD-l:#FBEBC4;--cI:#0B6B64;--cI-l:#D2EFEB;--cN:#3F46B0;--cN-l:#E0E2FA;
-  --cT:#5A5246;--cT-l:#E7E2D8;--cF:#8C3B3B;--cF-l:#F4E2E0;
+  --cT:#5A5246;--cT-l:#E7E2D8;--cF:#8C3B3B;--cF-l:#F4E2E0;--cV:#2C5AA0;--cV-l:#E3ECF7;
   color-scheme:light;
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -16,7 +16,7 @@
   --accent:#4DB7A0;--accent-fg:#06241D;--accent-l:#12312B;
   --warn:#E3A24A;--warn-l:#33240B;--err:#F08A83;--err-l:#3A1411;--ok:#4DB7A0;--ok-l:#12312B;
   --cD:#F0C060;--cD-l:#3A2B08;--cI:#5FD0C4;--cI-l:#0E2F2C;--cN:#9AA0F2;--cN-l:#20234A;
-  --cT:#CFC6B6;--cT-l:#332E26;--cF:#E49A9A;--cF-l:#3A1D1D;
+  --cT:#CFC6B6;--cT-l:#332E26;--cF:#E49A9A;--cF-l:#3A1D1D;--cV:#9DBCE6;--cV-l:#1E2A3A;
   color-scheme:dark;
 }}
 :root[data-theme="dark"]{
@@ -24,7 +24,7 @@
   --accent:#4DB7A0;--accent-fg:#06241D;--accent-l:#12312B;
   --warn:#E3A24A;--warn-l:#33240B;--err:#F08A83;--err-l:#3A1411;--ok:#4DB7A0;--ok-l:#12312B;
   --cD:#F0C060;--cD-l:#3A2B08;--cI:#5FD0C4;--cI-l:#0E2F2C;--cN:#9AA0F2;--cN-l:#20234A;
-  --cT:#CFC6B6;--cT-l:#332E26;--cF:#E49A9A;--cF-l:#3A1D1D;
+  --cT:#CFC6B6;--cT-l:#332E26;--cF:#E49A9A;--cF-l:#3A1D1D;--cV:#9DBCE6;--cV-l:#1E2A3A;
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -60,7 +60,7 @@ h1{font:600 19px 'Space Grotesk',system-ui,sans-serif;margin:0;letter-spacing:-.
 .legend{display:flex;gap:6px 8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-block:6px}
 .lg{display:inline-flex;gap:5px;align-items:center;border-radius:6px;padding:2px 8px;font-weight:600}
 .D{background:var(--cD-l);color:var(--cD)}.I{background:var(--cI-l);color:var(--cI)}.N{background:var(--cN-l);color:var(--cN)}
-.T{background:var(--cT-l);color:var(--cT)}.F{background:var(--cF-l);color:var(--cF)}
+.T{background:var(--cT-l);color:var(--cT)}.F{background:var(--cF-l);color:var(--cF)}.V{background:var(--cV-l);color:var(--cV)}
 .gridwrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:680px}
 table.g th,table.g td{padding:4px;border-bottom:1px solid var(--border);text-align:center;vertical-align:middle}
@@ -296,7 +296,7 @@ const saveUi=()=>lsSet('esc_ui',JSON.stringify(S.ui));
 
 /* ---------- regras de negócio ---------- */
 function turnoDe(code){
-  if(!code||code==='F')return null;
+  if(!code||code==='F'||code==='V')return null;
   if(code.charAt(0)==='T'){const p=code.slice(2).split('-').map(Number);return {ini:p[0],fim:p[1],custom:true};}
   const t=S.cfg.turnos[code];return t?{ini:t.ini,fim:t.fim,k:code}:null;
 }
@@ -520,6 +520,7 @@ function celHtml(pid,i,code){
   const t=turnoDe(code);
   let cls,inner;
   if(code==='F'){cls='F';inner='Folga';}
+  else if(code==='V'){cls='V';inner='Férias';}
   else if(t){
     cls=t.custom?'T':t.k;
     inner=(t.custom?'Outro':esc(S.cfg.turnos[t.k].nome))+'<small>'+fmtH(t.ini)+'–'+fmtH(t.fim)+'</small>';
@@ -646,7 +647,7 @@ function sheetHead(t,s){return '<button class="btn sm close" data-a="fechar">Fec
 function picksHtml(extra,cur){
   const t=S.cfg.turnos;
   return '<div class="picks">'+['D','I','N'].map(k=>'<button class="pick '+k+(cur===k?' sel':'')+'" data-a="pick" data-k="'+k+'">'+esc(t[k].nome)+'<small>'+fmtH(t[k].ini)+'–'+fmtH(t[k].fim)+'</small></button>').join('')+
-    '<button class="pick F'+(cur==='F'?' sel':'')+'" data-a="pick" data-k="F">Folga</button>'+extra+'</div>';
+    '<button class="pick F'+(cur==='F'?' sel':'')+'" data-a="pick" data-k="F">Folga</button>'+'<button class="pick V'+(cur==='V'?' sel':'')+'" data-a="pick" data-k="V">Férias</button>'+extra+'</div>';
 }
 let ctx={};
 function cellSheet(pid,i){
