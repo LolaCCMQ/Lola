@@ -135,6 +135,7 @@ table.h .c{min-width:54px;min-height:32px;border-radius:7px;font-weight:700;padd
     <div><h1>Escala da equipe</h1><div class="sub" id="sub">Lola</div></div>
     <div class="tabs" role="tablist">
       <button data-a="tab" data-k="escala" id="tb-escala" class="on">Escala</button>
+      <button data-a="tab" data-k="intervalos" id="tb-intervalos">Intervalos</button>
       <button data-a="tab" data-k="gestao" id="tb-gestao">Gestão</button>
     </div>
   </div>
@@ -282,8 +283,8 @@ function defaultWeek(){
   const t=new Date(),m=monday(iso(t));
   return ((t.getDay()+6)%7)>=3?addDays(m,7):m; // de quinta em diante, abre na semana que vem
 }
-const S={db:null,canWrite:true,isAdmin:false,equipe:{},turnos:{},exc:{},status:{},cfg:mergeCfg(null),
-  loaded:{},week:defaultWeek(),tab:'escala',ui:{setor:'*',view:'grade'},err:null,jumped:false,timeout:false};
+const S={db:null,canWrite:true,isAdmin:false,equipe:{},turnos:{},intv:{},exc:{},status:{},cfg:mergeCfg(null),
+  loaded:{},week:defaultWeek(),tab:'escala',ui:{setor:'*',view:'grade',dia:null},err:null,jumped:false,timeout:false};
 
 /* ---------- storage de preferências ---------- */
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
@@ -334,7 +335,49 @@ function visiveis(){
 function cobre(pid,date,h){
   if(!isOpen(date))return false;
   const t=turnoDe(getCode(pid,date));
-  return !!t&&t.ini<=h*60&&t.fim>h*60;
+  if(!(!!t&&t.ini<=h*60&&t.fim>h*60))return false;
+  const b=getBreak(pid,date);
+  if(b!=null){const dur=S.cfg.intervalo||60,ov=Math.min(h*60+60,b+dur)-Math.max(h*60,b);if(ov>30)return false;}
+  return true;
+}
+function getBreak(pid,date){
+  const doc=S.intv[monday(date)+'_'+pid];
+  if(!doc||!doc.d)return null;
+  const v=doc.d[dow(date)];
+  return (v===''||v==null||isNaN(Number(v)))?null:Number(v);
+}
+function precisaIntervalo(code){const t=turnoDe(code);return !!t&&(t.fim-t.ini)>360;}
+function janelaInt(t){const dur=S.cfg.intervalo||60;return {lo:t.ini+120,hi:Math.max(t.ini+120,t.fim-120-dur),dur:dur};}
+function sugerirDia(date){
+  const dur=S.cfg.intervalo||60,res={};
+  const ps=pessoasSem(monday(date));
+  const sets={};ps.forEach(p=>{(sets[p.setor]=sets[p.setor]||[]).push(p);});
+  Object.keys(sets).forEach(sn=>{
+    const grp=sets[sn],min=S.cfg.minSetor[sn]||0,work=[];
+    grp.forEach(p=>{const t=turnoDe(getCode(p.id,date));if(t)work.push({p:p,t:t});});
+    const need=work.filter(w=>(w.t.fim-w.t.ini)>360).map(w=>Object.assign(w,{j:janelaInt(w.t)}));
+    need.sort((a,b)=>(a.j.hi-a.j.lo)-(b.j.hi-b.j.lo)||a.t.ini-b.t.ini);
+    const done=[];
+    need.forEach(w=>{
+      const des=Math.round((w.t.ini+(w.t.fim-w.t.ini)/2-dur/2)/15)*15;
+      let best=null,bs=1e12;
+      for(let st=Math.ceil(w.j.lo/15)*15;st<=w.j.hi;st+=15){
+        let peak=0,low=0;
+        for(let t=st;t<st+dur;t+=15){
+          const onb=done.filter(d=>d.st<=t&&d.st+dur>t).length+1;
+          if(onb>peak)peak=onb;
+          if(min){const wk=work.filter(x=>x.t.ini<=t&&x.t.fim>t).length;
+            const others=done.filter(d=>d.st<=t&&d.st+dur>t).length;
+            if(wk-others-1<min)low++;}
+        }
+        const sc=low*5000+peak*1000+Math.abs(st-des);
+        if(sc<bs){bs=sc;best=st;}
+      }
+      if(best==null)best=Math.min(Math.max(des,w.j.lo),w.j.hi);
+      done.push({st:best});res[w.p.id]=best;
+    });
+  });
+  return res;
 }
 function faixas(hs){
   const out=[];let a=hs[0],b=hs[0];
@@ -426,6 +469,24 @@ function writeCells(sem,pid,patch){
     else await ref.set({sem:sem,pid:pid,d:patch});
   });
 }
+function writeIntv(sem,pid,patch){
+  if(!podeEscrever())return;
+  const id=sem+'_'+pid;
+  enqueue('intv/'+id,async()=>{
+    const ref=S.db.collection('intervalos').doc(id);
+    if(S.intv[id])await ref.update({d:patch});
+    else await ref.set({sem:sem,pid:pid,d:patch});
+  });
+}
+function aplicarSugestao(i,limpar){
+  const dt=addDays(S.week,i),sug=limpar?{}:sugerirDia(dt),ps=visiveis();
+  ps.forEach(p=>{
+    if(!turnoDe(getCode(p.id,dt)))return;
+    const v=sug[p.id];
+    if(limpar){if(getBreak(p.id,dt)!=null)writeIntv(S.week,p.id,{[i]:''});}
+    else if(v!=null)writeIntv(S.week,p.id,{[i]:v});
+  });
+}
 function writeDoc(col,id,data){
   if(!podeEscrever())return Promise.resolve();
   return enqueue(col+'/'+id,()=>S.db.collection(col).doc(id).set(data));
@@ -454,9 +515,10 @@ function doRender(){
   if(S.tab==='gestao'&&a&&view.contains(a)&&/INPUT|SELECT/.test(a.tagName)){pendingRender=true;return;}
   pendingRender=false;
   $('tb-escala').classList.toggle('on',S.tab==='escala');
+  $('tb-intervalos').classList.toggle('on',S.tab==='intervalos');
   $('tb-gestao').classList.toggle('on',S.tab==='gestao');
   renderBanner();
-  view.innerHTML=S.tab==='escala'?escalaHtml():gestaoHtml();
+  view.innerHTML=S.tab==='escala'?escalaHtml():S.tab==='intervalos'?intervalosHtml():gestaoHtml();
 }
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(pendingRender)render();},50);});
 
@@ -536,7 +598,7 @@ function gradeHtml(sem,ps,dates,av){
     h+='<th class="'+(op?'':'cl')+'"><button data-a="dia" data-d="'+i+'">'+DIAS[i]+'<span class="dn">'+parse(dt).getDate()+'</span>'+
       (op?'<span style="font-weight:500">'+MES[parse(dt).getMonth()]+'</span>':'<span style="font-weight:600;color:var(--err)">'+esc(e&&e.motivo?e.motivo:'Fechado')+'</span>')+'</button></th>';
   });
-  h+='<th>Horas</th></tr></thead><tbody>';
+  h+='<th title="Horas trabalhadas, já sem o intervalo">Horas</th></tr></thead><tbody>';
   let last=null;
   ps.forEach(p=>{
     if(p.setor!==last){last=p.setor;h+='<tr class="grp"><th colspan="9">'+esc(p.setor)+'</th></tr>';}
@@ -578,6 +640,52 @@ function horaHtml(sem,ps,dates){
       h+='</tr>';
     }
     h+='</tbody></table></div>';
+  });
+  return h;
+}
+
+/* ---------- Intervalos ---------- */
+function intervalosHtml(){
+  const sem=S.week,ps=visiveis(),dates=[0,1,2,3,4,5,6].map(i=>addDays(sem,i));
+  const abertos=[];dates.forEach((dt,i)=>{if(isOpen(dt))abertos.push(i);});
+  if(S.ui.dia==null||abertos.indexOf(S.ui.dia)<0)S.ui.dia=abertos.length?abertos[0]:0;
+  const di=S.ui.dia,dt=dates[di],sets=setoresList(),dur=S.cfg.intervalo||60;
+  let h='<div class="bar"><div class="week"><button class="iconbtn" data-a="prev" aria-label="Semana anterior">‹</button><div class="lbl">'+weekLabel(sem)+'</div><button class="iconbtn" data-a="next" aria-label="Próxima semana">›</button></div><div class="sp"></div>'+
+    '<button class="btn sm" data-a="intvsem">Distribuir a semana toda</button></div>';
+  h+='<div class="bar">';
+  abertos.forEach(i=>{h+='<button class="chip'+(di===i?' on':'')+'" data-a="intvdia" data-d="'+i+'">'+DIAS[i]+' '+parse(dates[i]).getDate()+'</button>';});
+  h+='</div>';
+  if(sets.length>1){
+    h+='<div class="bar"><button class="chip'+(S.ui.setor==='*'?' on':'')+'" data-a="setor" data-k="*">Todos</button>';
+    sets.forEach(s=>{h+='<button class="chip'+(S.ui.setor===s?' on':'')+'" data-a="setor" data-k="'+esc(s)+'">'+esc(s)+'</button>';});
+    h+='</div>';
+  }
+  h+='<p class="sub" style="margin:4px 0 8px">Intervalo de '+dur+' min para quem trabalha mais de 6h, a partir de 2h depois da entrada e até 2h antes da saída. O botão distribui perto da metade do turno, com o menor número possível de pessoas paradas ao mesmo tempo e sem deixar o setor abaixo do mínimo.</p>';
+  h+='<div class="bar"><button class="btn sm pri" data-a="intvauto">Distribuir '+DIAS[di]+' '+parse(dt).getDate()+'</button><button class="btn sm" data-a="intvlimpar">Limpar o dia</button></div>';
+  const grupos=[];
+  ps.forEach(p=>{const c=getCode(p.id,dt);if(!turnoDe(c))return;(grupos[p.setor]=grupos[p.setor]||[]);if(grupos.indexOf(p.setor)<0)grupos.push(p.setor);grupos[p.setor].push(p);});
+  if(!grupos.length)return h+'<div class="card empty">Ninguém escalado neste dia.</div>';
+  grupos.forEach(sn=>{
+    const lista=grupos[sn].slice();
+    lista.sort((a,b)=>{const x=getBreak(a.id,dt),y=getBreak(b.id,dt);return (x==null?1e9:x)-(y==null?1e9:y)||a.nome.localeCompare(b.nome);});
+    const min=S.cfg.minSetor[sn]||0;
+    h+='<div class="cov-name">'+esc(sn)+'</div><div class="card" style="padding:0"><table class="g" style="width:100%"><thead><tr><th class="nome">Pessoa</th><th>Turno</th><th>Intervalo</th></tr></thead><tbody>';
+    lista.forEach(p=>{
+      const c=getCode(p.id,dt),t=turnoDe(c),b=getBreak(p.id,dt);
+      let cel;
+      if(!precisaIntervalo(c)){cel='<span class="sub">não precisa (até 6h)</span>';}
+      else{
+        const j=janelaInt(t);let opt='<option value="">—</option>';
+        for(let st=Math.ceil(j.lo/15)*15;st<=j.hi;st+=15)opt+='<option value="'+st+'"'+(b===st?' selected':'')+'>'+m2t(st)+' às '+m2t(st+j.dur)+'</option>';
+        if(b!=null&&(b<j.lo||b>j.hi))opt+='<option value="'+b+'" selected>'+m2t(b)+' às '+m2t(b+j.dur)+'</option>';
+        cel='<select data-intv="'+esc(p.id)+'" data-d="'+di+'" aria-label="Intervalo de '+esc(p.nome)+'">'+opt+'</select>';
+      }
+      h+='<tr><th class="nome"><b>'+esc(p.nome)+'</b><small>'+esc(p.funcao||'')+'</small></th><td>'+m2t(t.ini)+'–'+m2t(t.fim%1440)+'</td><td>'+cel+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+    const ab=S.cfg.horario.abre,fe=S.cfg.horario.fecha,baixo=[];
+    for(let hr=ab;hr<fe;hr++){const n=(S.ui.setor==='*'||true)?ps.filter(p=>p.setor===sn&&cobre(p.id,dt,hr)).length:0;if(min&&n<min)baixo.push(hr);}
+    if(baixo.length)h+='<div class="note">⚠ Com os intervalos, '+esc(sn)+' fica abaixo de '+min+' pessoa(s) '+faixas(baixo)+'.</div>';
   });
   return h;
 }
@@ -790,6 +898,10 @@ document.addEventListener('click',e=>{
       const i=+d.d,k=S.cfg.abertos.indexOf(i);
       if(k>=0)S.cfg.abertos.splice(k,1);else S.cfg.abertos.push(i);
       saveCfg();render();break;}
+    case 'intvdia':S.ui.dia=+d.d;render();break;
+    case 'intvauto':if(podeEscrever()){aplicarSugestao(S.ui.dia,false);toast('Intervalos distribuídos.');}break;
+    case 'intvlimpar':if(podeEscrever())aplicarSugestao(S.ui.dia,true);break;
+    case 'intvsem':if(podeEscrever()){for(let i=0;i<7;i++){if(isOpen(addDays(S.week,i)))aplicarSugestao(i,false);}toast('Intervalos da semana distribuídos.');}break;
     case 'abrirsemana':goWeek(d.k);S.tab='escala';render();break;
   }
 });
@@ -797,6 +909,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)clo
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='goto'&&t.value){goWeek(t.value);return;}
+  if(t.dataset&&t.dataset.intv){writeIntv(S.week,t.dataset.intv,{[+t.dataset.d]:t.value===''?'':Number(t.value)});return;}
   if(t.dataset&&t.dataset.eq){
     const row=t.closest('.eq-row'),pid=row.dataset.pid,p=S.equipe[pid];if(!p)return;
     let v=t.value.trim();if(t.dataset.eq==='nome'&&!v){toast('O nome não pode ficar vazio.');t.value=p.nome;return;}
@@ -843,6 +956,7 @@ async function connect(){
   const err=e=>{S.err=e;render();};
   db.collection('equipe').onSnapshot(s=>{mapSnap(s,'equipe');after('equipe');},err);
   db.collection('turnos').limit(1000).onSnapshot(s=>{mapSnap(s,'turnos');S.loaded.turnos=true;after('turnos');},err);
+  db.collection('intervalos').limit(1000).onSnapshot(s=>{mapSnap(s,'intv');after('intv');},()=>{});
   db.collection('excecoes').onSnapshot(s=>{mapSnap(s,'exc');after('exc');},err);
   db.collection('status').onSnapshot(s=>{mapSnap(s,'status');after('status');},err);
   db.collection('config').doc('geral').onSnapshot(s=>{
