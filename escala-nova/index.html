@@ -254,7 +254,7 @@ const monday=s=>{const d=parse(s);d.setDate(d.getDate()-((d.getDay()+6)%7));retu
 const dow=s=>(parse(s).getDay()+6)%7;
 const fmtDia=s=>{const d=parse(s);return d.getDate()+' '+MES[d.getMonth()];};
 const fmtNum=n=>(Math.round(n*10)/10).toString().replace('.',',');
-const fmtH=m=>{const h=Math.floor(m/60),mm=m%60;return mm?h+':'+pad(mm):h+'h';};
+const fmtH=m=>{if(m>1440)m-=1440;const h=Math.floor(m/60),mm=m%60;return mm?h+':'+pad(mm):h+'h';};
 const fmtMoney=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const m2t=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 const t2m=t=>{const a=(t||'').split(':').map(Number);return isNaN(a[0])?null:a[0]*60+(a[1]||0);};
@@ -616,7 +616,15 @@ function gradeHtml(sem,ps,dates,av){
     const n=ps.filter(p=>turnoDe(getCode(p.id,dt))).length;
     h+='<td class="'+(av.diasRuins[i]?'bad':'')+'">'+n+(av.diasRuins[i]?' ⚠':'')+'</td>';
   });
-  h+='<td></td></tr></tfoot></table></div>'+legendHtml();
+  h+='<td></td></tr>';
+  h+='<tr><th class="nome" title="Horas trabalhadas, já sem o intervalo">Horas trabalhadas</th>';
+  let totSem=0;
+  dates.forEach((dt,i)=>{
+    if(!isOpen(dt)){h+='<td></td>';return;}
+    let tot=0;ps.forEach(p=>{tot+=horasDe(getCode(p.id,dt));});totSem+=tot;
+    h+='<td>'+fmtNum(tot)+'h</td>';
+  });
+  h+='<td class="tot"><b>'+fmtNum(totSem)+'h</b></td></tr></tfoot></table></div>'+legendHtml();
   return h;
 }
 
