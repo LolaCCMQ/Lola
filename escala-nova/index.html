@@ -298,6 +298,15 @@ const saveUi=()=>lsSet('esc_ui',JSON.stringify(S.ui));
 /* ---------- regras de negócio ---------- */
 /* categoria do turno pelo horário de início: até 10h = Dia, a partir de 14h = Noite, no meio = Inter */
 function catPorInicio(ini){return ini<=600?'D':(ini>=840?'N':'I');}
+function parseHab(v){
+  const m=String(v||'').replace(/[–—]/g,'-').replace(/\s+/g,'').match(/^(\d{1,2})(?::?(\d{2}))?(?:h)?-(\d{1,2})(?::?(\d{2}))?(?:h)?$/);
+  if(!m)return null;
+  const a=(+m[1])*60+(+(m[2]||0)),b0=(+m[3])*60+(+(m[4]||0)),b=b0<=a?b0+1440:b0;
+  return (a>=0&&a<1440&&b>a)?a+'-'+b:null;
+}
+function habTxt(h){const p=String(h||'').split('-').map(Number);return p.length===2&&!isNaN(p[0])?fmtH(p[0])+'–'+fmtH(p[1]):'';}
+function habInput(h){const q=String(h||'').split('-').map(Number);return q.length===2&&!isNaN(q[0])?m2t(q[0])+'-'+m2t(q[1]%1440):'';}
+function habCode(p){const h=p&&parseHab(p.hab);return h?catPorInicio(+h.split('-')[0])+':'+h:null;}
 function turnoDe(code){
   if(!code||code==='F'||code==='V')return null;
   if(code.charAt(0)==='T'){const p=code.slice(2).split('-').map(Number);return {ini:p[0],fim:p[1],k:catPorInicio(p[0])};}
@@ -545,7 +554,7 @@ function weekLabel(sem){
 
 function legendHtml(){
   const t=S.cfg.turnos;
-  return '<div class="legend">'+['D','I','N'].map(k=>'<span class="lg '+k+'">'+esc(t[k].nome)+' '+fmtH(t[k].ini)+'–'+fmtH(t[k].fim)+'</span>').join('')+
+  return '<div class="legend"><span class="lg D">'+esc(t.D.nome)+': entra até 10h</span><span class="lg I">'+esc(t.I.nome)+': entra entre 10h e 14h</span><span class="lg N">'+esc(t.N.nome)+': entra a partir das 14h</span>'+
     '<span class="lg F">Folga</span><span>Toque numa célula para escolher. Toque no nome para preencher a semana.</span></div>';
 }
 
@@ -571,7 +580,7 @@ function escalaHtml(){
   }
   h+='<div class="sp"></div>'+
     '<div class="seg"><button class="'+(S.ui.view==='grade'?'on':'')+'" data-a="view" data-k="grade">Grade</button><button class="'+(S.ui.view==='hora'?'on':'')+'" data-a="view" data-k="hora">Por hora</button></div>'+
-    '<button class="btn sm" data-a="padrao">Preencher turnos padrão</button><button class="btn sm" data-a="copiar">Copiar semana anterior</button>'+
+    '<button class="btn sm" data-a="padrao">Preencher horário habitual</button><button class="btn sm" data-a="copiar">Copiar semana anterior</button>'+
     '<button class="btn sm" data-a="freela">+ Freela</button><button class="btn sm" data-a="equipe">Equipe</button>'+
     '<button class="btn sm'+(pronta?' pri':'')+'" data-a="pronta">'+(pronta?'✓ Escala pronta':'Marcar como pronta')+'</button></div>';
   if(!ps.length&&S.loaded.equipe)return h+'<div class="card empty">Nenhuma pessoa cadastrada ainda. Toque em <b>Equipe</b> para adicionar.</div>';
@@ -741,10 +750,7 @@ function gestaoHtml(){
     h+='<div class="fields" style="margin-top:12px">'+sets.map(s=>fld('Mín. de pessoas por hora · '+esc(s),'minSetor.'+esc(s),c.minSetor[s],{ph:'não avaliar'})).join('')+'</div>';
   }
   h+='</div>';
-  h+='<div class="card"><h2>Turnos padrão</h2><p class="h">É o que aparece nos botões da escala.</p><div class="fields">'+
-    ['D','I','N'].map(k=>'<div class="fld"><label>'+esc(c.turnos[k].nome)+'</label><div class="row2">'+
-      '<input type="time" data-cfg="turnos.'+k+'.ini" data-t="time" value="'+m2t(c.turnos[k].ini)+'"'+(S.isAdmin?'':' disabled')+'>'+
-      '<input type="time" data-cfg="turnos.'+k+'.fim" data-t="time" value="'+m2t(c.turnos[k].fim)+'"'+(S.isAdmin?'':' disabled')+'></div></div>').join('')+'</div></div>';
+  h+='<div class="card"><h2>Turnos</h2><p class="h">Não há horário padrão. Cada pessoa tem o seu horário habitual (em Equipe) e o turno é classificado pela hora de entrada: Dia até 10h, Inter entre 10h e 14h, Noite a partir das 14h.</p></div>';
   if(funcoes.length){
     h+='<div class="card"><h2>Custo por hora, por função</h2><p class="h">Usado para estimar o custo da semana. Funções sem valor ficam fora da estimativa.</p><div class="fields">'+
       funcoes.map(f=>'<div class="fld"><label>'+esc(f)+'</label><input type="number" inputmode="decimal" step="0.01" data-cfg="custos.'+esc(f)+'" data-t="num" value="'+(c.custos[f]==null?'':c.custos[f])+'" placeholder="R$/h"'+(S.isAdmin?'':' disabled')+'></div>').join('')+'</div></div>';
@@ -774,22 +780,27 @@ function gestaoHtml(){
 function openSheet(html){$('sh').innerHTML=html;$('ov').hidden=false;}
 function closeSheet(){$('ov').hidden=true;$('sh').innerHTML='';}
 function sheetHead(t,s){return '<button class="btn sm close" data-a="fechar">Fechar</button><h3>'+esc(t)+'</h3><div class="s">'+esc(s||'')+'</div>';}
-function picksHtml(extra,cur){
-  const t=S.cfg.turnos;
-  return '<div class="picks">'+['D','I','N'].map(k=>'<button class="pick '+k+(cur===k?' sel':'')+'" data-a="pick" data-k="'+k+'">'+esc(t[k].nome)+'<small>'+fmtH(t[k].ini)+'–'+fmtH(t[k].fim)+'</small></button>').join('')+
+function picksHtml(extra,cur,p){
+  const hc=habCode(p);
+  return '<div class="picks">'+(hc?'<button class="pick '+hc.charAt(0)+(cur===hc?' sel':'')+'" data-a="pick" data-k="'+hc+'">Horário habitual<small>'+habTxt(p.hab)+'</small></button>':'')+
     '<button class="pick F'+(cur==='F'?' sel':'')+'" data-a="pick" data-k="F">Folga</button>'+'<button class="pick V'+(cur==='V'?' sel':'')+'" data-a="pick" data-k="V">Férias</button>'+extra+'</div>';
+}
+function outroHtml(p,aberto,cur){
+  const t=turnoDe(cur),h=t?(t.ini+'-'+t.fim):((p&&parseHab(p.hab))||'600-1080'),q=h.split('-').map(Number);
+  return '<div id="outro"'+(aberto?'':' hidden')+' style="margin-top:12px"><div class="row2"><input type="time" id="oi" value="'+m2t(q[0])+'"><input type="time" id="of" value="'+m2t(q[1]%1440)+'"></div><button class="btn pri" style="width:100%;margin-top:8px" data-a="pickoutro">Aplicar</button></div>';
 }
 let ctx={};
 function cellSheet(pid,i){
   const p=S.equipe[pid]||{},dt=addDays(S.week,i),cur=getCode(pid,dt);
   ctx={pid:pid,i:i};
   openSheet(sheetHead(p.nome,DIASL[i]+', '+fmtDia(dt))+
-    picksHtml('<button class="pick plain" data-a="pick" data-k="">Em branco</button><button class="pick plain" data-a="outro">Outro horário</button>',cur)+
-    '<div id="outro" hidden style="margin-top:12px"><div class="row2"><input type="time" id="oi" value="10:00"><input type="time" id="of" value="18:00"></div><button class="btn pri" style="width:100%;margin-top:8px" data-a="pickoutro">Aplicar</button></div>');
+    picksHtml('<button class="pick plain" data-a="pick" data-k="">Em branco</button><button class="pick plain" data-a="outro">Outro horário</button>',cur,p)+
+    outroHtml(p,false,cur)+
+    '<div class="h" style="margin-top:10px">O turno vira Dia, Inter ou Noite pela hora de entrada.</div>');
 }
 function pessoaSheet(pid){
   const p=S.equipe[pid]||{};ctx={pid:pid};
-  openSheet(sheetHead(p.nome,'Preencher os dias em branco desta semana com:')+picksHtml('',null)+
+  openSheet(sheetHead(p.nome,'Preencher os dias em branco desta semana com:')+picksHtml('<button class="pick plain" data-a="outro">Outro horário</button>',null,p)+outroHtml(p,!habCode(p),'')+
     '<button class="btn" style="width:100%;margin-top:10px" data-a="limpar">Limpar a semana desta pessoa</button>'+
     (p.tipo==='freela'?'<button class="btn" style="width:100%;margin-top:8px" data-a="rmfreela">Remover este freela</button>':''));
 }
@@ -801,7 +812,7 @@ function freelaSheet(){
     '<div class="fields" style="margin-top:10px"><div class="fld"><label>Setor</label><input type="text" id="fs" list="setores" value="'+esc(def)+'"></div>'+
     '<div class="fld"><label>Função</label><input type="text" id="ff" value="Freela"></div>'+
     '<div class="fld"><label>Valor por hora (R$, opcional)</label><input type="number" inputmode="decimal" step="0.01" id="fv" placeholder="usa o da função"></div>'+
-    '<div class="fld"><label>Turno</label><select id="ft">'+['D','I','N'].map(k=>'<option value="'+k+'">'+esc(S.cfg.turnos[k].nome)+' '+fmtH(S.cfg.turnos[k].ini)+'–'+fmtH(S.cfg.turnos[k].fim)+'</option>').join('')+'</select></div></div>'+
+    '<div class="fld"><label>Horário (ex.: 8-17)</label><input type="text" id="ft" placeholder="8-17"></div></div>'+
     '<label style="display:flex;gap:8px;align-items:center;margin:12px 0;font-size:13px"><input type="checkbox" id="fp" style="width:auto;min-height:0"> Já preencher todos os dias abertos desta semana</label>'+
     '<button class="btn pri" style="width:100%" data-a="addfreela">Adicionar freela</button>');
 }
@@ -815,12 +826,11 @@ function equipeSheet(){
   const dl='<datalist id="setores">'+setoresList().map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist>';
   const rows=pessoasAll().map(p=>'<div class="eq-row" data-pid="'+esc(p.id)+'"><input type="text" data-eq="nome" value="'+esc(p.nome)+'" aria-label="Nome">'+
     '<input type="text" data-eq="funcao" value="'+esc(p.funcao)+'" placeholder="Função" aria-label="Função"><input type="text" list="setores" data-eq="setor" value="'+esc(p.setor)+'" placeholder="Setor" aria-label="Setor">'+
-    '<select data-eq="turno" aria-label="Turno padrão">'+['D','I','N'].map(k=>'<option value="'+k+'"'+(p.turno===k?' selected':'')+'>'+esc(S.cfg.turnos[k].nome)+'</option>').join('')+'</select>'+
+    '<input type="text" data-eq="hab" value="'+esc(habInput(p.hab))+'" placeholder="8-17" aria-label="Horário habitual">'+
     '<button class="btn sm" data-a="arquivar" data-pid="'+esc(p.id)+'" title="Tirar da escala" aria-label="Tirar da escala">✕</button></div>').join('');
   openSheet(sheetHead('Equipe','Edite os dados direto aqui. “✕” tira a pessoa da escala (o histórico fica guardado).')+dl+
-    '<div class="eq-head"><span>Nome</span><span>Função</span><span>Setor</span><span>Turno padrão</span><span></span></div>'+(rows||'<div class="empty">Ninguém ainda.</div>')+
-    '<div class="card" style="margin-bottom:0"><h2>Adicionar pessoa</h2><div class="eq-row" id="novo"><input type="text" id="nn" placeholder="Nome"><input type="text" id="nf" placeholder="Função"><input type="text" list="setores" id="ns" placeholder="Setor"><select id="nt">'+
-    ['D','I','N'].map(k=>'<option value="'+k+'">'+esc(S.cfg.turnos[k].nome)+'</option>').join('')+'</select><span></span></div><button class="btn pri" data-a="addpessoa">Adicionar</button></div>');
+    '<div class="eq-head"><span>Nome</span><span>Função</span><span>Setor</span><span>Horário habitual</span><span></span></div>'+(rows||'<div class="empty">Ninguém ainda.</div>')+
+    '<div class="card" style="margin-bottom:0"><h2>Adicionar pessoa</h2><div class="eq-row" id="novo"><input type="text" id="nn" placeholder="Nome"><input type="text" id="nf" placeholder="Função"><input type="text" list="setores" id="ns" placeholder="Setor"><input type="text" id="nt" placeholder="8-17"><span></span></div><button class="btn pri" data-a="addpessoa">Adicionar</button></div>');
 }
 
 /* ---------- ações ---------- */
@@ -832,13 +842,14 @@ function fillBlank(pid,code){
 }
 function preencherPadrao(){
   if(!podeEscrever())return;
-  let n=0;
+  let n=0,semHab=0;
   visiveis().forEach(p=>{
-    const code=p.turno||'D',patch={};
+    const code=habCode(p),patch={};
+    if(!code){semHab++;return;}
     for(let i=0;i<7;i++){const dt=addDays(S.week,i);if(isOpen(dt)&&!getCode(p.id,dt)){patch[i]=code;n++;}}
     if(Object.keys(patch).length)writeCells(S.week,p.id,patch);
   });
-  toast(n?n+' células preenchidas com o turno padrão. Agora é só marcar as folgas.':'Não há dias em branco para preencher.');
+  toast((n?n+' células preenchidas com o horário habitual. Agora é só marcar as folgas.':'Não há dias em branco para preencher.')+(semHab?' '+semHab+' pessoa(s) sem horário habitual (cadastre em Equipe).':''));
 }
 function copiarSemanaAnterior(){
   if(!podeEscrever())return;
@@ -880,7 +891,9 @@ document.addEventListener('click',e=>{
     case 'pickoutro':{
       const i1=t2m($('oi').value),f1=t2m($('of').value);
       if(i1==null||f1==null||f1<=i1){toast('A saída precisa ser depois da entrada.');break;}
-      setCell(ctx.pid,ctx.i,'T:'+i1+'-'+f1);closeSheet();break;}
+      const oc=catPorInicio(i1)+':'+i1+'-'+f1;
+      if(ctx.i!=null)setCell(ctx.pid,ctx.i,oc);else fillBlank(ctx.pid,oc);
+      closeSheet();break;}
     case 'limpar':{
       const patch={};for(let i=0;i<7;i++)patch[i]='';
       writeCells(S.week,ctx.pid,patch);closeSheet();break;}
@@ -895,8 +908,10 @@ document.addEventListener('click',e=>{
     case 'addfreela':{
       const nome=($('fn').value||'').trim();if(!nome){toast('Escreva o nome do freela.');break;}
       const id='f'+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);
-      const v=$('fv').value===''?null:Number($('fv').value),code=$('ft').value;
-      writeDoc('equipe',id,{nome:nome,funcao:($('ff').value||'').trim()||'Freela',setor:($('fs').value||'').trim()||'Equipe',turno:code,ordem:900,ativo:true,tipo:'freela',sem:S.week,valorHora:v});
+      const v=$('fv').value===''?null:Number($('fv').value),hab=parseHab($('ft').value);
+      if(!hab){toast('Informe o horário do freela, por exemplo 8-17.');break;}
+      const code=catPorInicio(+hab.split('-')[0])+':'+hab;
+      writeDoc('equipe',id,{nome:nome,funcao:($('ff').value||'').trim()||'Freela',setor:($('fs').value||'').trim()||'Equipe',hab:hab,ordem:900,ativo:true,tipo:'freela',sem:S.week,valorHora:v});
       if($('fp').checked){const patch={};for(let i=0;i<7;i++){if(isOpen(addDays(S.week,i)))patch[i]=code;}writeCells(S.week,id,patch);}
       closeSheet();break;}
     case 'rmfreela':{const pp=S.equipe[ctx.pid];if(pp)writeDoc('equipe',ctx.pid,Object.assign({},pp,{ativo:false}));closeSheet();break;}
@@ -912,7 +927,7 @@ document.addEventListener('click',e=>{
       const nome=($('nn').value||'').trim();if(!nome){toast('Escreva o nome.');break;}
       const id='p'+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);
       const ords=pessoasAll().map(p=>p.ordem||0),ordem=(ords.length?Math.max.apply(null,ords):0)+1;
-      writeDoc('equipe',id,{nome:nome,funcao:($('nf').value||'').trim(),setor:($('ns').value||'').trim()||'Equipe',turno:$('nt').value,ordem:ordem,ativo:true})
+      writeDoc('equipe',id,{nome:nome,funcao:($('nf').value||'').trim(),setor:($('ns').value||'').trim()||'Equipe',hab:parseHab($('nt').value)||null,ordem:ordem,ativo:true})
         .then(()=>setTimeout(equipeSheet,250));break;}
     case 'abertodia':{
       if(!S.isAdmin)break;
@@ -933,7 +948,9 @@ document.addEventListener('change',e=>{
   if(t.dataset&&t.dataset.intv){writeIntv(S.week,t.dataset.intv,{[+t.dataset.d]:t.value===''?'':Number(t.value)});return;}
   if(t.dataset&&t.dataset.eq){
     const row=t.closest('.eq-row'),pid=row.dataset.pid,p=S.equipe[pid];if(!p)return;
-    let v=t.value.trim();if(t.dataset.eq==='nome'&&!v){toast('O nome não pode ficar vazio.');t.value=p.nome;return;}
+    let v=t.value.trim();
+    if(t.dataset.eq==='hab'){const h=parseHab(v);if(v&&!h){toast('Use o formato 8-17 ou 08:00-17:00.');return;}writeDoc('equipe',pid,Object.assign({},p,{hab:h}));return;}
+    if(t.dataset.eq==='nome'&&!v){toast('O nome não pode ficar vazio.');t.value=p.nome;return;}
     writeDoc('equipe',pid,Object.assign({},p,{[t.dataset.eq]:v}));return;
   }
   if(t.dataset&&t.dataset.cfg){
