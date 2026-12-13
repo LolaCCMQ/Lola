@@ -40,6 +40,8 @@ td.nome b{display:block;font-weight:600}td.nome small{color:var(--muted);font-si
 .c.F{background:var(--cF-l);color:var(--cF)}.c.V{background:var(--cV-l);color:var(--cV)}.c.X{color:var(--muted);font-weight:400}
 td.fol{font-size:12px;color:var(--cF);font-weight:600;padding-right:12px;text-align:left;min-width:90px}
 .upd{font-size:12px;color:var(--muted);margin-top:10px}
+.pn{display:none}
+td.cl{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--border) 6px 7px)}
 .vw{display:flex;gap:2px;background:var(--surface2);padding:3px;border-radius:10px}
 .vw button{border:0;background:transparent;border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px;color:var(--muted);min-height:36px}
 .vw button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
@@ -109,6 +111,15 @@ td.fol{font-size:12px;color:var(--cF);font-weight:600;padding-right:12px;text-al
   .c.F{background:#e2e2e2;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:9.5pt}
   .c.V{background:#fff;border:1.5px dashed #000;text-transform:uppercase;font-size:9.5pt}
   .c.X{background:transparent}
+  .pn{display:block;font-style:normal;font-weight:700;font-size:8.5pt;line-height:1.15;text-transform:none;letter-spacing:0}
+  table{table-layout:fixed}
+  .c{font-size:8.5pt;line-height:1.15;padding:2px 3px;border-radius:3px;min-width:0}
+  .c.F,.c.V{font-size:8pt}
+  th.nome.fol,td.fol,th.fol{display:none!important}
+  td.nome small{display:none}
+  th,td{padding:2px 2px!important}
+  th.nome,td.nome{width:13%}
+  td.cl{background:repeating-linear-gradient(135deg,#fff 0 5px,#d9d9d9 5px 6px)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   tr.s td.sec{background:#f1f1f1!important;color:#000;font-size:10pt;padding:3px 6px!important;text-align:left}
 }
 @media print{
@@ -126,7 +137,7 @@ td.fol{font-size:12px;color:var(--cF);font-weight:600;padding-right:12px;text-al
 <h1>Escala da equipe</h1>
 <div class="phead" id="phead"></div>
 <div class="bar"><div class="week"><button class="ib" id="prev" aria-label="Semana anterior">‹</button><div class="lbl" id="lbl"></div><button class="ib" id="next" aria-label="Próxima semana">›</button></div>
-<button class="btn" id="hoje">Hoje</button><div class="vw" id="vw"><button data-v="tabela">Tabela</button><button data-v="cartoes">Cartões</button><button data-v="quadro">Quadro</button></div><button class="btn" id="imp" title="Imprimir para o quadro">Imprimir</button><input class="q" id="q" type="search" placeholder="Buscar nome" aria-label="Buscar nome"></div>
+<button class="btn" id="hoje">Hoje</button><div class="vw" id="vw"><button data-v="tabela">Tabela</button><button data-v="cartoes">Cartões</button></div><button class="btn" id="imp" title="Imprimir para o quadro">Imprimir</button><input class="q" id="q" type="search" placeholder="Buscar nome" aria-label="Buscar nome"></div>
 <div class="chips" id="chips"></div>
 <div id="out"><div class="empty">Carregando…</div></div>
 <div class="upd" id="upd"></div>
@@ -154,7 +165,7 @@ function semanaInicial(){var t=new Date(),m=monday(iso(t));return ((t.getDay()+6
 var S={view:null,week:semanaInicial(),setor:'*',q:'',equipe:{},turnos:{},exc:{},status:{},cfg:null,ok:false,err:false,at:null};
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-S.view=lsGet('ec_view')||(window.innerWidth<=760?'cartoes':'tabela');
+S.view=lsGet('ec_view');if(S.view!=='tabela'&&S.view!=='cartoes')S.view=window.innerWidth<=760?'cartoes':'tabela';
 function $(id){return document.getElementById(id);}
 function get(path){return fetch(URL_+path,{headers:H}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
 function load(){
@@ -183,13 +194,14 @@ function parseCode(c){
   if(t)return {k:c,t:fmtH(t.ini)+'–'+fmtH(t.fim),tc:fmtC(t.ini)+'–'+fmtC(t.fim)};
   return null;
 }
-function cellHtml(c,closed){
-  if(closed)return '<span class="c F" title="Dia fechado">Folga</span>';
+function cellHtml(c,closed,nm){
+  var n='<i class="pn">'+esc(nm||'')+'</i>';
+  if(closed)return '<span class="c F" title="Dia fechado">'+n+'Folga</span>';
   var p=parseCode(c);
-  if(!p)return '<span class="c X">—</span>';
-  if(p.k==='F')return '<span class="c F">Folga</span>';
-  if(p.k==='V')return '<span class="c V">Férias</span>';
-  return '<span class="c '+p.k+'">'+esc(S.view==='tabela'&&window.innerWidth<=760?p.tc:p.t)+'</span>';
+  if(!p)return '<span class="c X">'+n+'—</span>';
+  if(p.k==='F')return '<span class="c F">'+n+'Folga</span>';
+  if(p.k==='V')return '<span class="c V">'+n+'Férias</span>';
+  return '<span class="c '+p.k+'">'+n+esc(S.view==='tabela'&&window.innerWidth<=760?p.tc:p.t)+'</span>';
 }
 function nomesCurtos(ps){
   var cnt={};ps.forEach(function(p){var f=String(p.nome||'').trim().split(/\s+/)[0];cnt[f]=(cnt[f]||0)+1;});
@@ -256,7 +268,7 @@ function draw(){
   if(!ps.length){out.innerHTML=h+'<div class="empty">Ninguém encontrado.</div>';return;}
   if(S.view==='quadro'){out.innerHTML=h+quadroHtml(ps,dates,setores.filter(function(x){return S.setor==='*'||x===S.setor;}));[].forEach.call(document.querySelectorAll('#vw button'),function(b){b.classList.toggle('on',b.dataset.v===S.view);});$('upd').textContent=S.at?'Atualizado às '+pad(S.at.getHours())+':'+pad(S.at.getMinutes()):'';return;}
   h+='<div class="'+(S.view==='cartoes'?'v-cartoes':'v-tabela tw')+'"><table><thead><tr><th class="nome">Equipe</th>'+dates.map(function(dt,i){var op=isOpen(dt);return '<th class="'+(op?'':'cl')+'">'+DIAS[i]+'<b>'+parse(dt).getDate()+'</b>'+(op?'':'fechado')+'</th>';}).join('')+'<th class="nome fol">Folgas</th></tr></thead><tbody>';
-  var last=null;
+  var last=null,nmc=nomesCurtos(ps);
   ps.forEach(function(p){
     var s=p.setor||'Equipe';
     if(s!==last&&S.setor==='*'&&setores.length>1){last=s;h+='<tr class="s"><td colspan="9" class="sec" style="border:0;background:transparent;padding:14px 4px 4px;text-align:left;display:block">'+esc(s)+'</td></tr>';}
@@ -265,7 +277,7 @@ function draw(){
     dates.forEach(function(dt,i){
       var op=isOpen(dt),c=cell(p.id,i);
       if(!op||c==='F')fol.push(DIAS[i]);
-      h+='<td data-d="'+DIASL[i]+' '+parse(dt).getDate()+'">'+cellHtml(c,!op)+'</td>';
+      h+='<td'+(op?'':' class="cl"')+' data-d="'+DIASL[i]+' '+parse(dt).getDate()+'">'+cellHtml(c,!op,nmc[p.id])+'</td>';
     });
     h+='<td class="fol">'+(fol.length?esc(fol.join(', ')):'')+'</td></tr>';
   });
@@ -278,7 +290,7 @@ $('prev').onclick=function(){S.week=addDays(S.week,-7);S.ok=false;draw();load();
 $('next').onclick=function(){S.week=addDays(S.week,7);S.ok=false;draw();load();};
 $('hoje').onclick=function(){S.week=semanaInicial();S.ok=false;draw();load();};
 $('imp').onclick=function(){try{window.print();}catch(e){}};
-window.addEventListener('beforeprint',function(){S.pv=S.view;if(S.view!=='quadro'){S.view='quadro';draw();}});
+window.addEventListener('beforeprint',function(){S.pv=S.view;if(S.view!=='tabela'){S.view='tabela';draw();}});
 window.addEventListener('afterprint',function(){if(S.pv&&S.pv!==S.view){S.view=S.pv;draw();}});
 $('vw').onclick=function(e){var b=e.target.closest('[data-v]');if(b){S.view=b.dataset.v;lsSet('ec_view',S.view);draw();}};
 $('q').oninput=function(){S.q=this.value;draw();};
