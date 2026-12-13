@@ -395,14 +395,16 @@ function avaliar(sem,ps){
   const C=S.cfg.crit;
   const worked=(pid,dt)=>isOpen(dt)&&!!turnoDe(getCode(pid,dt));
   ps.forEach(p=>{
-    let horas=0,trab=0,blanks=0;
+    let horas=0,trab=0,blanks=0,folgas=0,ferias=0;
     dates.forEach((dt,i)=>{
       if(!open[i])return;
       const c=getCode(p.id,dt);
       if(!c){blanks++;return;}
       if(turnoDe(c)){trab++;horas+=horasDe(c);}
+      else if(c==='F')folgas++;
+      else if(c==='V')ferias++;
     });
-    const info={horas:horas,trab:trab,blanks:blanks,avisos:[]};out.pp[p.id]=info;
+    const info={horas:horas,trab:trab,blanks:blanks,folgas:folgas,ferias:ferias,avisos:[]};out.pp[p.id]=info;
     out.vazios+=blanks;out.horasTotal+=horas;
     const add=txt=>{info.avisos.push(txt);out.issues.push({nome:p.nome,txt:txt});};
     if(C.horasMax!=null&&horas>C.horasMax)add(fmtNum(horas)+'h na semana (máx. '+C.horasMax+'h)');
@@ -598,7 +600,7 @@ function gradeHtml(sem,ps,dates,av){
     h+='<th class="'+(op?'':'cl')+'"><button data-a="dia" data-d="'+i+'">'+DIAS[i]+'<span class="dn">'+parse(dt).getDate()+'</span>'+
       (op?'<span style="font-weight:500">'+MES[parse(dt).getMonth()]+'</span>':'<span style="font-weight:600;color:var(--err)">'+esc(e&&e.motivo?e.motivo:'Fechado')+'</span>')+'</button></th>';
   });
-  h+='<th title="Horas trabalhadas, já sem o intervalo">Horas</th></tr></thead><tbody>';
+  h+='<th title="Horas trabalhadas (já sem o intervalo) / folgas na semana (F) / férias (V)">Horas/F</th></tr></thead><tbody>';
   let last=null;
   ps.forEach(p=>{
     if(p.setor!==last){last=p.setor;h+='<tr class="grp"><th colspan="9">'+esc(p.setor)+'</th></tr>';}
@@ -608,7 +610,7 @@ function gradeHtml(sem,ps,dates,av){
       if(!isOpen(dt)){h+='<td class="x"></td>';return;}
       h+='<td>'+celHtml(p.id,i,getCode(p.id,dt))+'</td>';
     });
-    h+='<td class="tot'+(inf.avisos.length?' bad':'')+'" title="'+esc(inf.avisos.join('; '))+'">'+fmtNum(inf.horas)+'h'+(inf.avisos.length?' ⚠':'')+'</td></tr>';
+    h+='<td class="tot'+(inf.avisos.length?' bad':'')+'" title="'+esc(inf.avisos.join('; '))+'">'+fmtNum(inf.horas)+'h/'+(inf.folgas||0)+'F'+(inf.ferias?'/'+inf.ferias+'V':'')+(inf.avisos.length?' ⚠':'')+'</td></tr>';
   });
   h+='</tbody><tfoot><tr><th class="nome">Trabalhando</th>';
   dates.forEach((dt,i)=>{
