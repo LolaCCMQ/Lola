@@ -41,6 +41,23 @@ td.nome b{display:block;font-weight:600}td.nome small{color:var(--muted);font-si
 td.fol{font-size:12px;color:var(--cF);font-weight:600;padding-right:12px;text-align:left;min-width:90px}
 .upd{font-size:12px;color:var(--muted);margin-top:10px}
 .pn{display:none}
+.gridwrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface);-webkit-overflow-scrolling:touch}
+table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:720px;background:transparent;border:0;border-radius:0}
+table.g th,table.g td{padding:4px;border-bottom:1px solid var(--border);text-align:center;vertical-align:middle}
+table.g tr:last-child>*{border-bottom:0}
+table.g thead th{font-size:12px;font-weight:600;color:var(--muted);padding:8px 4px;background:var(--surface2)}
+table.g thead th .dn{display:block;font:600 15px 'Space Grotesk',system-ui,sans-serif;color:var(--fg)}
+table.g thead th small{display:block;font-weight:500;font-size:11px}
+table.g thead th small.fe{color:var(--cF)}
+table.g thead th.cl{opacity:.75}
+table.g tr.grp th{background:var(--surface2);text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:5px 10px}
+.cel{display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;min-width:84px;min-height:56px;border-radius:9px;border:1px solid transparent;padding:3px 2px;font-weight:700;font-size:13px;line-height:1.2}
+.cel .cn{font-weight:500;font-size:11.5px;opacity:.9;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cel small{display:block;font-weight:500;font-size:11px;opacity:.85}
+.cel.D{background:var(--cD-l);color:var(--cD)}.cel.I{background:var(--cI-l);color:var(--cI)}.cel.N{background:var(--cN-l);color:var(--cN)}
+.cel.F{background:var(--cF-l);color:var(--cF)}.cel.V{background:var(--cV-l);color:var(--cV)}
+.cel.E{border:1.5px dashed var(--border);background:transparent;color:var(--muted);font-weight:500}
+td.x{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--surface2) 6px 12px)}
 td.cl{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--border) 6px 7px)}
 .vw{display:flex;gap:2px;background:var(--surface2);padding:3px;border-radius:10px}
 .vw button{border:0;background:transparent;border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px;color:var(--muted);min-height:36px}
@@ -112,6 +129,19 @@ td.cl{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--border
   .c.V{background:#fff;border:1.5px dashed #000;text-transform:uppercase;font-size:9.5pt}
   .c.X{background:transparent}
   .pn{display:block;font-style:normal;font-weight:700;font-size:8.5pt;line-height:1.15;text-transform:none;letter-spacing:0}
+  .gridwrap{overflow:visible;border:1.5px solid #000;border-radius:0;background:#fff}
+  table.g{min-width:0;table-layout:fixed;border:0}
+  table.g th,table.g td{border:1px solid #888!important;padding:2px!important}
+  table.g thead th{background:#e6e6e6!important;color:#000!important;font-size:9pt}
+  table.g thead th .dn{font-size:12pt;color:#000}
+  table.g thead th small,table.g thead th small.fe{color:#000;font-size:7.5pt}
+  table.g tr.grp th{background:#f1f1f1!important;color:#000;font-size:9pt;padding:3px 6px!important}
+  table.g tr{page-break-inside:avoid;break-inside:avoid}
+  .cel{min-width:0;min-height:0;border-radius:3px;padding:2px 2px;font-size:8.5pt;line-height:1.15;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cel .cn{font-size:8.5pt;font-weight:700;opacity:1}
+  .cel small{font-size:8pt;opacity:1}
+  .cel.D{background:#FBEBC4}.cel.I{background:#D2EFEB}.cel.N{background:#E0E2FA}.cel.F{background:#F4E2E0}.cel.V{background:#E3ECF7}
+  td.x{background:repeating-linear-gradient(135deg,#fff 0 5px,#d9d9d9 5px 6px)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   table{table-layout:fixed}
   .c{font-size:8.5pt;line-height:1.15;padding:2px 3px;border-radius:3px;min-width:0}
   .c.F,.c.V{font-size:8pt}
@@ -203,6 +233,16 @@ function cellHtml(c,closed,nm){
   if(p.k==='V')return '<span class="c V">'+n+'Férias</span>';
   return '<span class="c '+p.k+'">'+n+esc(S.view==='tabela'&&window.innerWidth<=760?p.tc:p.t)+'</span>';
 }
+function celG(c,closed,nm){
+  var n='<span class="cn">'+esc(nm||'')+'</span>';
+  if(closed)return '<div class="cel F">'+n+'Folga</div>';
+  var p=parseCode(c);
+  if(!p)return '<div class="cel E">'+n+'—</div>';
+  if(p.k==='F')return '<div class="cel F">'+n+'Folga</div>';
+  if(p.k==='V')return '<div class="cel V">'+n+'Férias</div>';
+  var cat={D:'Dia',I:'Inter',N:'Noite'}[p.k]||'';
+  return '<div class="cel '+p.k+'">'+n+cat+'<small>'+esc(p.t)+'</small></div>';
+}
 function nomesCurtos(ps){
   var cnt={};ps.forEach(function(p){var f=String(p.nome||'').trim().split(/\s+/)[0];cnt[f]=(cnt[f]||0)+1;});
   var out={};
@@ -267,21 +307,34 @@ function draw(){
   var h=(!pronta?'<div class="note">Rascunho: esta semana ainda não foi publicada. Só as líderes veem esta tela.</div>':'');
   if(!ps.length){out.innerHTML=h+'<div class="empty">Ninguém encontrado.</div>';return;}
   if(S.view==='quadro'){out.innerHTML=h+quadroHtml(ps,dates,setores.filter(function(x){return S.setor==='*'||x===S.setor;}));[].forEach.call(document.querySelectorAll('#vw button'),function(b){b.classList.toggle('on',b.dataset.v===S.view);});$('upd').textContent=S.at?'Atualizado às '+pad(S.at.getHours())+':'+pad(S.at.getMinutes()):'';return;}
-  h+='<div class="'+(S.view==='cartoes'?'v-cartoes':'v-tabela tw')+'"><table><thead><tr><th class="nome">Equipe</th>'+dates.map(function(dt,i){var op=isOpen(dt);return '<th class="'+(op?'':'cl')+'">'+DIAS[i]+'<b>'+parse(dt).getDate()+'</b>'+(op?'':'fechado')+'</th>';}).join('')+'<th class="nome fol">Folgas</th></tr></thead><tbody>';
-  var last=null,nmc=nomesCurtos(ps);
+  var nmc=nomesCurtos(ps),last=null;
+  if(S.view==='tabela'){
+    h+='<div class="gridwrap"><table class="g"><thead><tr>'+dates.map(function(dt,i){var op=isOpen(dt);return '<th class="'+(op?'':'cl')+'">'+DIAS[i]+'<span class="dn">'+parse(dt).getDate()+'</span>'+(op?'<small>'+MES[parse(dt).getMonth()]+'</small>':'<small class="fe">Fechado</small>')+'</th>';}).join('')+'</tr></thead><tbody>';
+    ps.forEach(function(p){
+      var s2=p.setor||'Equipe';
+      if(s2!==last&&S.setor==='*'&&setores.length>1){last=s2;h+='<tr class="grp"><th colspan="7">'+esc(s2)+'</th></tr>';}
+      h+='<tr>';
+      dates.forEach(function(dt,i){
+        var op=isOpen(dt);
+        h+='<td'+(op?'':' class="x"')+'>'+celG(cell(p.id,i),!op,nmc[p.id])+'</td>';
+      });
+      h+='</tr>';
+    });
+    h+='</tbody></table></div>';
+  }else{
+  h+='<div class="v-cartoes"><table><thead><tr><th class="nome">Equipe</th>'+dates.map(function(dt,i){var op=isOpen(dt);return '<th class="'+(op?'':'cl')+'">'+DIAS[i]+'<b>'+parse(dt).getDate()+'</b>'+(op?'':'fechado')+'</th>';}).join('')+'<th class="nome fol">Folgas</th></tr></thead><tbody>';
   ps.forEach(function(p){
-    var s=p.setor||'Equipe';
-    if(s!==last&&S.setor==='*'&&setores.length>1){last=s;h+='<tr class="s"><td colspan="9" class="sec" style="border:0;background:transparent;padding:14px 4px 4px;text-align:left;display:block">'+esc(s)+'</td></tr>';}
-    var fol=[];
+    var s2=p.setor||'Equipe';
+    if(s2!==last&&S.setor==='*'&&setores.length>1){last=s2;h+='<tr class="s"><td colspan="9" class="sec" style="border:0;background:transparent;padding:14px 4px 4px;text-align:left;display:block">'+esc(s2)+'</td></tr>';}
     h+='<tr class="p"><td class="nome"><b>'+esc(p.nome)+'</b><small>'+esc(p.funcao||'')+'</small></td>';
     dates.forEach(function(dt,i){
       var op=isOpen(dt),c=cell(p.id,i);
-      if(!op||c==='F')fol.push(DIAS[i]);
-      h+='<td'+(op?'':' class="cl"')+' data-d="'+DIASL[i]+' '+parse(dt).getDate()+'">'+cellHtml(c,!op,nmc[p.id])+'</td>';
+      h+='<td data-d="'+DIASL[i]+' '+parse(dt).getDate()+'">'+cellHtml(c,!op,'')+'</td>';
     });
-    h+='<td class="fol">'+(fol.length?esc(fol.join(', ')):'')+'</td></tr>';
+    h+='<td class="fol"></td></tr>';
   });
   h+='</tbody></table></div>';
+  }
   out.innerHTML=h;
   [].forEach.call(document.querySelectorAll('#vw button'),function(b){b.classList.toggle('on',b.dataset.v===S.view);});
   $('upd').textContent=S.at?'Atualizado às '+pad(S.at.getHours())+':'+pad(S.at.getMinutes())+(S.err==='stale'?' · sem conexão agora':''):'';
