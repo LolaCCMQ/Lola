@@ -75,7 +75,11 @@ th.nome button{all:unset;cursor:pointer;display:block;width:100%}
 th.nome b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 th.nome small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 tr.grp th{background:var(--surface2);text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:5px 10px;position:sticky;left:0}
-.cel{width:100%;min-width:66px;min-height:46px;border-radius:9px;border:1px solid transparent;padding:3px 2px;font-weight:700;font-size:13px;line-height:1.15}
+.cel{display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;min-width:84px;min-height:58px;border-radius:9px;border:1px solid transparent;padding:3px 2px;font-weight:700;font-size:13px;line-height:1.2}
+.cel .cn{font-weight:500;font-size:11.5px;opacity:.9;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.gn{min-width:760px}
+td.tot small.tn{display:block;font-weight:500;font-size:11px;color:var(--muted)}
+tfoot tr.grp th{position:static;font-size:10px;padding:4px 10px}
 .cel small{display:block;font-weight:500;font-size:11px;opacity:.85}
 .cel.E{border:1.5px dashed var(--border);background:transparent;color:var(--muted);font-weight:500;font-size:18px}
 .cel:hover{filter:brightness(.96)}
@@ -555,7 +559,7 @@ function weekLabel(sem){
 function legendHtml(){
   const t=S.cfg.turnos;
   return '<div class="legend"><span class="lg D">'+esc(t.D.nome)+': entra até 10h</span><span class="lg I">'+esc(t.I.nome)+': entra entre 10h e 14h</span><span class="lg N">'+esc(t.N.nome)+': entra a partir das 14h</span>'+
-    '<span class="lg F">Folga</span><span>Toque numa célula para escolher. Toque no nome para preencher a semana.</span></div>';
+    '<span class="lg F">Folga</span><span>Toque numa célula para escolher. Para preencher a semana toda de uma pessoa, toque em qualquer célula dela.</span></div>';
 }
 
 function escalaHtml(){
@@ -592,20 +596,29 @@ function escalaHtml(){
   return h;
 }
 
+function nomeCurto(pid){
+  if(!S._nc||S._ncK!==Object.keys(S.equipe).length){
+    const cnt={};Object.values(S.equipe).forEach(p=>{const f=String(p.nome||'').trim().split(/\s+/)[0];cnt[f]=(cnt[f]||0)+1;});
+    S._nc={};Object.keys(S.equipe).forEach(id=>{const parts=String(S.equipe[id].nome||'').trim().split(/\s+/),f=parts[0];S._nc[id]=cnt[f]>1&&parts.length>1?f+' '+parts[parts.length-1].charAt(0)+'.':f;});
+    S._ncK=Object.keys(S.equipe).length;
+  }
+  return S._nc[pid]||'';
+}
 function celHtml(pid,i,code){
   const t=turnoDe(code);
   let cls,inner;
-  if(code==='F'){cls='F';inner='Folga';}
-  else if(code==='V'){cls='V';inner='Férias';}
+  const nm='<span class="cn">'+esc(nomeCurto(pid))+'</span>';
+  if(code==='F'){cls='F';inner=nm+'Folga';}
+  else if(code==='V'){cls='V';inner=nm+'Férias';}
   else if(t){
     cls=t.k;
-    inner=esc(S.cfg.turnos[t.k].nome)+'<small>'+fmtH(t.ini)+'–'+fmtH(t.fim)+'</small>';
-  }else{cls='E';inner='+';}
+    inner=nm+esc(S.cfg.turnos[t.k].nome)+'<small>'+fmtH(t.ini)+'–'+fmtH(t.fim)+'</small>';
+  }else{cls='E';inner=nm+'+';}
   return '<button class="cel '+cls+'" data-a="cel" data-pid="'+esc(pid)+'" data-d="'+i+'" aria-label="'+DIASL[i]+'">'+inner+'</button>';
 }
 
 function gradeHtml(sem,ps,dates,av){
-  let h='<div class="gridwrap"><table class="g"><thead><tr><th class="nome">Equipe</th>';
+  let h='<div class="gridwrap"><table class="g gn"><thead><tr>';
   dates.forEach((dt,i)=>{
     const op=isOpen(dt),e=S.exc[dt];
     h+='<th class="'+(op?'':'cl')+'"><button data-a="dia" data-d="'+i+'">'+DIAS[i]+'<span class="dn">'+parse(dt).getDate()+'</span>'+
@@ -614,16 +627,16 @@ function gradeHtml(sem,ps,dates,av){
   h+='<th title="Horas trabalhadas (já sem o intervalo) / folgas na semana (F, dia fechado conta como folga) / férias (V)">Horas/F</th></tr></thead><tbody>';
   let last=null;
   ps.forEach(p=>{
-    if(p.setor!==last){last=p.setor;h+='<tr class="grp"><th colspan="9">'+esc(p.setor)+'</th></tr>';}
+    if(p.setor!==last){last=p.setor;h+='<tr class="grp"><th colspan="8">'+esc(p.setor)+'</th></tr>';}
     const inf=av.pp[p.id]||{horas:0,avisos:[]};
-    h+='<tr><th class="nome"><button data-a="pessoa" data-pid="'+esc(p.id)+'"><b>'+esc(p.nome)+'</b><small>'+esc(p.funcao||'')+(p.tipo==='freela'?' · freela':'')+'</small></button></th>';
+    h+='<tr>';
     dates.forEach((dt,i)=>{
       if(!isOpen(dt)){h+='<td class="x"></td>';return;}
       h+='<td>'+celHtml(p.id,i,getCode(p.id,dt))+'</td>';
     });
-    h+='<td class="tot'+(inf.avisos.length?' bad':'')+'" title="'+esc(inf.avisos.join('; '))+'">'+fmtNum(inf.horas)+'h/'+(inf.folgas||0)+'F'+(inf.ferias?'/'+inf.ferias+'V':'')+(inf.avisos.length?' ⚠':'')+'</td></tr>';
+    h+='<td class="tot'+(inf.avisos.length?' bad':'')+'" title="'+esc(p.nome+' · '+(p.funcao||'')+(inf.avisos.length?' · '+inf.avisos.join('; '):''))+'"><small class="tn">'+esc(nomeCurto(p.id))+'</small>'+fmtNum(inf.horas)+'h/'+(inf.folgas||0)+'F'+(inf.ferias?'/'+inf.ferias+'V':'')+(inf.avisos.length?' ⚠':'')+'</td></tr>';
   });
-  h+='</tbody><tfoot><tr><th class="nome">Trabalhando</th>';
+  h+='</tbody><tfoot><tr class="grp"><th colspan="8">Trabalhando</th></tr><tr>';
   dates.forEach((dt,i)=>{
     if(!isOpen(dt)){h+='<td></td>';return;}
     const n=ps.filter(p=>turnoDe(getCode(p.id,dt))).length;
@@ -631,7 +644,7 @@ function gradeHtml(sem,ps,dates,av){
   });
   h+='<td></td></tr>';
   const fixos=ps.filter(p=>p.tipo!=='freela');
-  h+='<tr><th class="nome" title="Horas trabalhadas, já sem o intervalo. Não inclui freelas">Horas trabalhadas</th>';
+  h+='<tr class="grp"><th colspan="8" title="Horas trabalhadas, já sem o intervalo. Não inclui freelas">Horas trabalhadas</th></tr><tr>';
   let totSem=0;
   dates.forEach((dt,i)=>{
     if(!isOpen(dt)){h+='<td></td>';return;}
@@ -639,7 +652,7 @@ function gradeHtml(sem,ps,dates,av){
     h+='<td>'+fmtNum(tot)+'h</td>';
   });
   h+='<td class="tot"><b>'+fmtNum(totSem)+'h</b></td></tr>';
-  h+='<tr><th class="nome" title="Pessoas em folga (F); dia fechado conta como folga para todos. Férias (V) aparecem à parte. Não inclui freelas">Folgas</th>';
+  h+='<tr class="grp"><th colspan="8" title="Pessoas em folga (F); dia fechado conta como folga para todos. Férias (V) aparecem à parte. Não inclui freelas">Folgas</th></tr><tr>';
   let totF=0,totV=0;
   dates.forEach((dt,i)=>{
     if(!isOpen(dt)){h+='<td title="Dia fechado: conta como folga para todos">'+fixos.length+'</td>';totF+=fixos.length;return;}
@@ -796,6 +809,7 @@ function cellSheet(pid,i){
   openSheet(sheetHead(p.nome,DIASL[i]+', '+fmtDia(dt))+
     picksHtml('<button class="pick plain" data-a="pick" data-k="">Em branco</button><button class="pick plain" data-a="outro">Outro horário</button>',cur,p)+
     outroHtml(p,false,cur)+
+    '<button class="btn" style="width:100%;margin-top:10px" data-a="pessoa" data-pid="'+esc(pid)+'">Preencher ou limpar a semana de '+esc(nomeCurto(pid))+'</button>'+
     '<div class="h" style="margin-top:10px">O turno vira Dia, Inter ou Noite pela hora de entrada.</div>');
 }
 function pessoaSheet(pid){
