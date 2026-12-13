@@ -405,7 +405,7 @@ function avaliar(sem,ps){
       else if(c==='V')ferias++;
     });
     const info={horas:horas,trab:trab,blanks:blanks,folgas:folgas,ferias:ferias,avisos:[]};out.pp[p.id]=info;
-    out.vazios+=blanks;out.horasTotal+=horas;
+    out.vazios+=blanks;if(p.tipo!=='freela')out.horasTotal+=horas;
     const add=txt=>{info.avisos.push(txt);out.issues.push({nome:p.nome,txt:txt});};
     if(C.horasMax!=null&&horas>C.horasMax)add(fmtNum(horas)+'h na semana (máx. '+C.horasMax+'h)');
     if(C.folgasMin!=null&&blanks===0&&(7-trab)<C.folgasMin)add((7-trab)+' dia(s) sem trabalhar (mín. '+C.folgasMin+')');
@@ -619,14 +619,23 @@ function gradeHtml(sem,ps,dates,av){
     h+='<td class="'+(av.diasRuins[i]?'bad':'')+'">'+n+(av.diasRuins[i]?' ⚠':'')+'</td>';
   });
   h+='<td></td></tr>';
-  h+='<tr><th class="nome" title="Horas trabalhadas, já sem o intervalo">Horas trabalhadas</th>';
+  const fixos=ps.filter(p=>p.tipo!=='freela');
+  h+='<tr><th class="nome" title="Horas trabalhadas, já sem o intervalo. Não inclui freelas">Horas trabalhadas</th>';
   let totSem=0;
   dates.forEach((dt,i)=>{
     if(!isOpen(dt)){h+='<td></td>';return;}
-    let tot=0;ps.forEach(p=>{tot+=horasDe(getCode(p.id,dt));});totSem+=tot;
+    let tot=0;fixos.forEach(p=>{tot+=horasDe(getCode(p.id,dt));});totSem+=tot;
     h+='<td>'+fmtNum(tot)+'h</td>';
   });
-  h+='<td class="tot"><b>'+fmtNum(totSem)+'h</b></td></tr></tfoot></table></div>'+legendHtml();
+  h+='<td class="tot"><b>'+fmtNum(totSem)+'h</b></td></tr>';
+  h+='<tr><th class="nome" title="Pessoas em folga (F). Férias (V) aparecem à parte. Não inclui freelas">Folgas</th>';
+  let totF=0,totV=0;
+  dates.forEach((dt,i)=>{
+    if(!isOpen(dt)){h+='<td></td>';return;}
+    let nf=0,nv=0;fixos.forEach(p=>{const c=getCode(p.id,dt);if(c==='F')nf++;else if(c==='V')nv++;});totF+=nf;totV+=nv;
+    h+='<td>'+nf+(nv?'<small style="color:var(--muted)"> +'+nv+'V</small>':'')+'</td>';
+  });
+  h+='<td class="tot"><b>'+totF+'F</b>'+(totV?'<small>/'+totV+'V</small>':'')+'</td></tr></tfoot></table></div>'+legendHtml();
   return h;
 }
 
