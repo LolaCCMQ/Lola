@@ -5,9 +5,7 @@
 **Banco:** lê as coleções `equipe`, `turnos`, `excecoes`, `status` e `config` da tabela `lola_escala_nova` (a mesma da Nova Escala).
 Não mostra avisos, horas, custos nem critérios.
 
-## Regra de publicação
-A equipe só vê a semana que as líderes marcaram como **pronta** na Nova Escala ("Marcar como pronta").
-Admin e gerente veem também os rascunhos, com um aviso.
-
-## Menu do portal
-Chave de menu: `escala_consulta` (padrão para todos os perfis). Quem tem menu personalizado precisa ser liberado em Usuários.
+## Página pública (sem login)
+Qualquer pessoa com o endereço abre, sem entrar no portal. A página só baixa e mostra semanas marcadas como **pronta** na Nova Escala ("Marcar como pronta"). Semana em rascunho não é carregada, nem para admin: as líderes veem rascunhos na Nova Escala.
+Ao abrir, vai direto para a próxima semana pronta (ou a mais recente).
+Não está no menu do portal; o endereço pode ser fixado, compartilhado ou virar QR code no quadro.

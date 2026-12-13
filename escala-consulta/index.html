@@ -177,9 +177,6 @@ td.cl{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--border
 'use strict';
 var URL_='https://mvjbsdpfjhywhaonvpfl.supabase.co/rest/v1/',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12amJzZHBmamh5d2hhb252cGZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4MDk2OTAsImV4cCI6MjA5NTM4NTY5MH0.i_3sqgQa6umsIYBmAwWz_NP6nYuT3GfIZid24zHXSEI';
 var H={apikey:KEY,Authorization:'Bearer '+KEY};
-var sess=null;try{sess=JSON.parse(localStorage.getItem('lola_session')||'null');}catch(e){}
-var LV={admin:5,gerente:4,eventos:3,compras:3,funcionario:1};
-var lider=sess&&sess.role&&(LV[sess.role]||0)>=4;
 var DIAS=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],DIASL=['segunda','terça','quarta','quinta','sexta','sábado','domingo'];
 var MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 var MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -199,18 +196,28 @@ S.view=lsGet('ec_view');if(S.view!=='tabela'&&S.view!=='cartoes')S.view=window.i
 function $(id){return document.getElementById(id);}
 function get(path){return fetch(URL_+path,{headers:H}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
 function load(){
-  if(!sess){S.err='login';draw();return Promise.resolve();}
-  var w=S.week;
-  return Promise.all([
-    get('lola_escala_nova?colecao=eq.equipe&select=id,dados&limit=500'),
-    get('lola_escala_nova?colecao=eq.turnos&id=like.'+encodeURIComponent(w+'_*')+'&select=id,dados&limit=500'),
-    get('lola_escala_nova?colecao=eq.excecoes&select=id,dados&limit=500'),
-    get('lola_escala_nova?colecao=eq.status&id=eq.'+encodeURIComponent(w)+'&select=id,dados'),
-    get('lola_escala_nova?colecao=eq.config&id=eq.geral&select=dados')
-  ]).then(function(r){
-    var o=function(rows){var x={};rows.forEach(function(q){x[q.id]=q.dados;});return x;};
-    S.equipe=o(r[0]);S.turnos=o(r[1]);S.exc=o(r[2]);S.status=o(r[3]);S.cfg=(r[4][0]&&r[4][0].dados)||{};
-    S.ok=true;S.err=false;S.at=new Date();draw();
+  /* página pública: só baixa dados de semanas marcadas como prontas */
+  return get('lola_escala_nova?colecao=eq.status&select=id,dados&limit=500').then(function(st){
+    S.prontas=st.filter(function(q){return q.dados&&q.dados.pronta;}).map(function(q){return q.id;}).sort();
+    if(!S.jumped){
+      S.jumped=true;
+      if(S.prontas.indexOf(S.week)<0&&S.prontas.length){
+        var hoje=monday(iso(new Date())),f=S.prontas.filter(function(x){return x>=hoje;});
+        S.week=f.length?f[0]:S.prontas[S.prontas.length-1];
+      }
+    }
+    var w=S.week;
+    if(S.prontas.indexOf(w)<0){S.equipe={};S.turnos={};S.status={};S.ok=true;S.err=false;S.at=new Date();draw();return;}
+    return Promise.all([
+      get('lola_escala_nova?colecao=eq.equipe&select=id,dados&limit=500'),
+      get('lola_escala_nova?colecao=eq.turnos&id=like.'+encodeURIComponent(w+'_*')+'&select=id,dados&limit=500'),
+      get('lola_escala_nova?colecao=eq.excecoes&select=id,dados&limit=500'),
+      get('lola_escala_nova?colecao=eq.config&id=eq.geral&select=dados')
+    ]).then(function(r){
+      var o=function(rows){var x={};rows.forEach(function(q){x[q.id]=q.dados;});return x;};
+      S.equipe=o(r[0]);S.turnos=o(r[1]);S.exc=o(r[2]);S.status={};S.status[w]={pronta:true};S.cfg=(r[3][0]&&r[3][0].dados)||{};
+      S.ok=true;S.err=false;S.at=new Date();draw();
+    });
   }).catch(function(){S.err=S.ok?'stale':'net';draw();});
 }
 function abertos(){return Array.isArray(S.cfg&&S.cfg.abertos)?S.cfg.abertos:[1,2,3,4,5,6];}
@@ -293,19 +300,18 @@ function draw(){
   var d0=parse(dates[0]),d6=parse(dates[6]);
   $('lbl').textContent=d0.getDate()+(d0.getMonth()!==d6.getMonth()?' '+MES[d0.getMonth()]:'')+' – '+d6.getDate()+' '+MES[d6.getMonth()];
   var out=$('out');
-  if(S.err==='login'){out.innerHTML='<div class="empty">Entre no portal para ver a escala.</div>';return;}
   if(!S.ok){out.innerHTML='<div class="empty">'+(S.err?'Não consegui carregar a escala agora. Tente de novo em instantes.':'Carregando…')+'</div>';return;}
-  var pronta=!!(S.status[w]&&S.status[w].pronta);
+  var pronta=!!(S.prontas&&S.prontas.indexOf(w)>=0);
   var ps=pessoas();
   var setores=[];ps.forEach(function(p){var s=p.setor||'Equipe';if(setores.indexOf(s)<0)setores.push(s);});
   if(S.setor!=='*'&&setores.indexOf(S.setor)<0)S.setor='*';
   $('chips').innerHTML=setores.length>1?['*'].concat(setores).map(function(s){return '<button class="chip'+(S.setor===s?' on':'')+'" data-s="'+esc(s)+'">'+(s==='*'?'Todos':esc(s))+'</button>';}).join(''):'';
-  if(!pronta&&!lider){out.innerHTML='<div class="empty">A escala desta semana ainda não foi publicada.<br>Assim que as líderes terminarem, ela aparece aqui.</div>';return;}
+  if(!pronta){out.innerHTML='<div class="empty">A escala desta semana ainda não foi publicada.<br>Assim que as líderes terminarem, ela aparece aqui.</div>';$('upd').textContent='';return;}
   var q=S.q.trim().toLowerCase();
   ps=ps.filter(function(p){return (S.setor==='*'||(p.setor||'Equipe')===S.setor)&&(!q||String(p.nome).toLowerCase().indexOf(q)>=0);});
   var sl=S.setor==='*'?'Todos os setores':S.setor;
   $('phead').innerHTML='<b>Lola · Escala da equipe</b><span>'+d0.getDate()+(d0.getMonth()!==d6.getMonth()?' de '+MESL[d0.getMonth()]:'')+' a '+d6.getDate()+' de '+MESL[d6.getMonth()]+' de '+d6.getFullYear()+' · '+esc(sl)+'</span>'+(pronta?'':'<em>RASCUNHO</em>');
-  var h=(!pronta?'<div class="note">Rascunho: esta semana ainda não foi publicada. Só as líderes veem esta tela.</div>':'');
+  var h='';
   if(!ps.length){out.innerHTML=h+'<div class="empty">Ninguém encontrado.</div>';return;}
   if(S.view==='quadro'){out.innerHTML=h+quadroHtml(ps,dates,setores.filter(function(x){return S.setor==='*'||x===S.setor;}));[].forEach.call(document.querySelectorAll('#vw button'),function(b){b.classList.toggle('on',b.dataset.v===S.view);});$('upd').textContent=S.at?'Atualizado às '+pad(S.at.getHours())+':'+pad(S.at.getMinutes()):'';return;}
   var nmc=nomesCurtos(ps),last=null;
