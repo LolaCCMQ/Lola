@@ -296,10 +296,12 @@ function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 const saveUi=()=>lsSet('esc_ui',JSON.stringify(S.ui));
 
 /* ---------- regras de negócio ---------- */
+/* categoria do turno pelo horário de início: até 10h = Dia, a partir de 14h = Noite, no meio = Inter */
+function catPorInicio(ini){return ini<=600?'D':(ini>=840?'N':'I');}
 function turnoDe(code){
   if(!code||code==='F'||code==='V')return null;
-  if(code.charAt(0)==='T'){const p=code.slice(2).split('-').map(Number);return {ini:p[0],fim:p[1],custom:true};}
-  if('DIN'.indexOf(code.charAt(0))>=0&&code.charAt(1)===':'){const p=code.slice(2).split('-').map(Number);if(S.cfg.turnos[code.charAt(0)])return {ini:p[0],fim:p[1],k:code.charAt(0)};}
+  if(code.charAt(0)==='T'){const p=code.slice(2).split('-').map(Number);return {ini:p[0],fim:p[1],k:catPorInicio(p[0])};}
+  if('DIN'.indexOf(code.charAt(0))>=0&&code.charAt(1)===':'){const p=code.slice(2).split('-').map(Number);return {ini:p[0],fim:p[1],k:catPorInicio(p[0])};}
   const t=S.cfg.turnos[code];return t?{ini:t.ini,fim:t.fim,k:code}:null;
 }
 function horasDe(code){
@@ -587,8 +589,8 @@ function celHtml(pid,i,code){
   if(code==='F'){cls='F';inner='Folga';}
   else if(code==='V'){cls='V';inner='Férias';}
   else if(t){
-    cls=t.custom?'T':t.k;
-    inner=(t.custom?'Outro':esc(S.cfg.turnos[t.k].nome))+'<small>'+fmtH(t.ini)+'–'+fmtH(t.fim)+'</small>';
+    cls=t.k;
+    inner=esc(S.cfg.turnos[t.k].nome)+'<small>'+fmtH(t.ini)+'–'+fmtH(t.fim)+'</small>';
   }else{cls='E';inner='+';}
   return '<button class="cel '+cls+'" data-a="cel" data-pid="'+esc(pid)+'" data-d="'+i+'" aria-label="'+DIASL[i]+'">'+inner+'</button>';
 }
