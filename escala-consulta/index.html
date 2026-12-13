@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}html,body{margin:0}body{font:14px/1.45 system-ui,sans-serif}</style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}html,body{margin:0}body{font:14px/1.45 system-ui,sans-serif}.phead{display:none}</style>
 <title>Escala da equipe · Lola</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
@@ -66,10 +66,67 @@ td.fol{font-size:12px;color:var(--cF);font-weight:600;padding-right:12px;text-al
   .v-tabela td.nome b{font-size:13px}
   .v-tabela td.fol{display:none}.v-tabela th.fol{display:none}
 }
+.qd{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+@media(min-width:1000px){.qd{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.dc{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;min-width:0}
+.dc h3{margin:0 0 6px;font:600 13px 'Inter',sans-serif;color:var(--muted);text-align:center}
+.dc h3 b{display:block;font:700 18px 'Space Grotesk',system-ui,sans-serif;color:var(--fg)}
+.dc.cl{opacity:.75}
+.dc .st{font:600 10px 'Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:8px 0 3px}
+.pl{display:flex;justify-content:space-between;gap:6px;align-items:baseline;border-radius:7px;padding:4px 7px;margin-bottom:3px;font-size:12.5px;line-height:1.25}
+.pl b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pl span{font-weight:600;white-space:nowrap;font-size:12px}
+.pl.D{background:var(--cD-l);color:var(--cD)}.pl.I{background:var(--cI-l);color:var(--cI)}.pl.N{background:var(--cN-l);color:var(--cN)}
+.pl.V{background:var(--cV-l);color:var(--cV)}
+.fl{margin-top:8px;border-top:1px dashed var(--border);padding-top:6px;font-size:12px;color:var(--cF);font-weight:600;line-height:1.35}
+.fl em{font-style:normal;text-transform:uppercase;letter-spacing:.05em;font-size:10px;display:block;margin-bottom:2px}
+.fec{text-align:center;padding:14px 4px;font-weight:700;color:var(--cF);letter-spacing:.05em}
+@page{size:A4 landscape;margin:9mm}
+@media print{
+  :root{color-scheme:light}
+  html,body{background:#fff!important;color:#000!important}
+  body{padding:0!important;font-size:11pt}
+  .wrap{max-width:none}
+  .bar,.chips,#upd,.upd,.note,h1{display:none!important}
+  .phead{display:flex!important;justify-content:space-between;align-items:baseline;border-bottom:2px solid #000;padding-bottom:5px;margin-bottom:8px}
+  .phead b{font:700 17pt 'Space Grotesk',system-ui,sans-serif}
+  .phead span{font-size:10pt}
+  .phead em{font-style:normal;font-weight:700;border:1.5px solid #000;padding:1px 8px;border-radius:4px;font-size:10pt}
+  .tw{overflow:visible;border-radius:0}
+  .tw table,table{min-width:0;width:100%;border:1.5px solid #000;border-radius:0;background:#fff}
+  thead{display:table-header-group}
+  tr{page-break-inside:avoid;break-inside:avoid}
+  th,td{border:1px solid #777!important;padding:3px 3px!important}
+  thead th{background:#e6e6e6!important;color:#000!important;font-size:10pt}
+  thead th b{color:#000;font-size:12pt}
+  thead th.cl{opacity:1}
+  th.nome,td.nome{position:static!important;min-width:0;padding-left:6px!important;width:19%}
+  td.nome b{font-size:11pt}td.nome small{color:#333;font-size:8.5pt}
+  td.fol{display:table-cell!important;font-size:9pt;color:#000;width:9%}
+  th.fol{display:table-cell!important}
+  .c{border-radius:4px;padding:2px 4px;font-size:10.5pt;min-width:0;display:block;text-align:center;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .c.D{background:#FBEBC4}.c.I{background:#D2EFEB}.c.N{background:#E0E2FA}
+  .c.F{background:#e2e2e2;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:9.5pt}
+  .c.V{background:#fff;border:1.5px dashed #000;text-transform:uppercase;font-size:9.5pt}
+  .c.X{background:transparent}
+  tr.s td.sec{background:#f1f1f1!important;color:#000;font-size:10pt;padding:3px 6px!important;text-align:left}
+}
+@media print{
+  .qd{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:3px}
+  .dc{border:1.2px solid #000;border-radius:3px;padding:3px;background:#fff;opacity:1}
+  .dc h3{color:#000;font-size:8.5pt;margin-bottom:2px}.dc h3 b{font-size:12pt;color:#000}
+  .dc .st{color:#000;font-size:6.5pt;margin:4px 0 1px}
+  .pl{border-radius:3px;padding:1px 3px;margin-bottom:1.5px;font-size:8pt;gap:3px;line-height:1.2;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pl span{font-size:7.5pt;color:#000}
+  .pl.D{background:#FBEBC4}.pl.I{background:#D2EFEB}.pl.N{background:#E0E2FA}.pl.V{background:#fff;border:1px dashed #000}
+  .fl{color:#000;border-top:1px solid #000;font-size:8pt;margin-top:5px;padding-top:3px}
+  .fl em{font-size:6.5pt}.fec{color:#000;padding:10px 2px}
+}
 </style></head><body><div class="wrap">
 <h1>Escala da equipe</h1>
+<div class="phead" id="phead"></div>
 <div class="bar"><div class="week"><button class="ib" id="prev" aria-label="Semana anterior">‹</button><div class="lbl" id="lbl"></div><button class="ib" id="next" aria-label="Próxima semana">›</button></div>
-<button class="btn" id="hoje">Hoje</button><div class="vw" id="vw"><button data-v="tabela">Tabela</button><button data-v="cartoes">Cartões</button></div><input class="q" id="q" type="search" placeholder="Buscar nome" aria-label="Buscar nome"></div>
+<button class="btn" id="hoje">Hoje</button><div class="vw" id="vw"><button data-v="tabela">Tabela</button><button data-v="cartoes">Cartões</button><button data-v="quadro">Quadro</button></div><button class="btn" id="imp" title="Imprimir para o quadro">Imprimir</button><input class="q" id="q" type="search" placeholder="Buscar nome" aria-label="Buscar nome"></div>
 <div class="chips" id="chips"></div>
 <div id="out"><div class="empty">Carregando…</div></div>
 <div class="upd" id="upd"></div>
@@ -83,6 +140,7 @@ var sess=null;try{sess=JSON.parse(localStorage.getItem('lola_session')||'null');
 var LV={admin:5,gerente:4,eventos:3,compras:3,funcionario:1};
 var lider=sess&&sess.role&&(LV[sess.role]||0)>=4;
 var DIAS=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],DIASL=['segunda','terça','quarta','quinta','sexta','sábado','domingo'];
+var MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 var MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 var pad=function(n){return String(n).padStart(2,'0');};
 var iso=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
@@ -133,6 +191,42 @@ function cellHtml(c,closed){
   if(p.k==='V')return '<span class="c V">Férias</span>';
   return '<span class="c '+p.k+'">'+esc(S.view==='tabela'&&window.innerWidth<=760?p.tc:p.t)+'</span>';
 }
+function nomesCurtos(ps){
+  var cnt={};ps.forEach(function(p){var f=String(p.nome||'').trim().split(/\s+/)[0];cnt[f]=(cnt[f]||0)+1;});
+  var out={};
+  ps.forEach(function(p){
+    var parts=String(p.nome||'').trim().split(/\s+/),f=parts[0];
+    out[p.id]=cnt[f]>1&&parts.length>1?f+' '+parts[parts.length-1].charAt(0)+'.':f;
+  });
+  return out;
+}
+function startMin(c){var m=/^[DINT]:(\d+)-/.exec(c||'');return m?+m[1]:99999;}
+function quadroHtml(ps,dates,setores){
+  var nm=nomesCurtos(ps),h='<div class="qd">';
+  dates.forEach(function(dt,i){
+    var op=isOpen(dt),d=parse(dt);
+    h+='<div class="dc'+(op?'':' cl')+'"><h3>'+DIAS[i]+'<b>'+d.getDate()+'</b></h3>';
+    if(!op){h+='<div class="fec">FECHADO</div></div>';return;}
+    var fol=[],multi=setores.length>1&&S.setor==='*';
+    setores.forEach(function(sec){
+      var grp=ps.filter(function(p){return (p.setor||'Equipe')===sec;}),work=[];
+      grp.forEach(function(p){
+        var c=cell(p.id,i),pc=parseCode(c);
+        if(!pc)return;
+        if(pc.k==='F'){fol.push(nm[p.id]);return;}
+        work.push({p:p,c:c,pc:pc});
+      });
+      work.sort(function(a,b){return startMin(a.c)-startMin(b.c)||String(a.p.nome).localeCompare(String(b.p.nome));});
+      if(work.length&&multi)h+='<div class="st">'+esc(sec)+'</div>';
+      work.forEach(function(w){
+        h+='<div class="pl '+(w.pc.k==='V'?'V':w.pc.k)+'"><b>'+esc(nm[w.p.id])+'</b><span>'+(w.pc.k==='V'?'férias':esc(w.pc.tc||w.pc.t))+'</span></div>';
+      });
+    });
+    h+=fol.length?'<div class="fl"><em>Folga</em>'+esc(fol.join(', '))+'</div>':'';
+    h+='</div>';
+  });
+  return h+'</div>';
+}
 function pessoas(){
   return Object.keys(S.equipe).map(function(id){return Object.assign({id:id},S.equipe[id]);})
    .filter(function(p){
@@ -156,8 +250,11 @@ function draw(){
   if(!pronta&&!lider){out.innerHTML='<div class="empty">A escala desta semana ainda não foi publicada.<br>Assim que as líderes terminarem, ela aparece aqui.</div>';return;}
   var q=S.q.trim().toLowerCase();
   ps=ps.filter(function(p){return (S.setor==='*'||(p.setor||'Equipe')===S.setor)&&(!q||String(p.nome).toLowerCase().indexOf(q)>=0);});
+  var sl=S.setor==='*'?'Todos os setores':S.setor;
+  $('phead').innerHTML='<b>Lola · Escala da equipe</b><span>'+d0.getDate()+(d0.getMonth()!==d6.getMonth()?' de '+MESL[d0.getMonth()]:'')+' a '+d6.getDate()+' de '+MESL[d6.getMonth()]+' de '+d6.getFullYear()+' · '+esc(sl)+'</span>'+(pronta?'':'<em>RASCUNHO</em>');
   var h=(!pronta?'<div class="note">Rascunho: esta semana ainda não foi publicada. Só as líderes veem esta tela.</div>':'');
   if(!ps.length){out.innerHTML=h+'<div class="empty">Ninguém encontrado.</div>';return;}
+  if(S.view==='quadro'){out.innerHTML=h+quadroHtml(ps,dates,setores.filter(function(x){return S.setor==='*'||x===S.setor;}));[].forEach.call(document.querySelectorAll('#vw button'),function(b){b.classList.toggle('on',b.dataset.v===S.view);});$('upd').textContent=S.at?'Atualizado às '+pad(S.at.getHours())+':'+pad(S.at.getMinutes()):'';return;}
   h+='<div class="'+(S.view==='cartoes'?'v-cartoes':'v-tabela tw')+'"><table><thead><tr><th class="nome">Equipe</th>'+dates.map(function(dt,i){var op=isOpen(dt);return '<th class="'+(op?'':'cl')+'">'+DIAS[i]+'<b>'+parse(dt).getDate()+'</b>'+(op?'':'fechado')+'</th>';}).join('')+'<th class="nome fol">Folgas</th></tr></thead><tbody>';
   var last=null;
   ps.forEach(function(p){
@@ -180,6 +277,9 @@ function draw(){
 $('prev').onclick=function(){S.week=addDays(S.week,-7);S.ok=false;draw();load();};
 $('next').onclick=function(){S.week=addDays(S.week,7);S.ok=false;draw();load();};
 $('hoje').onclick=function(){S.week=semanaInicial();S.ok=false;draw();load();};
+$('imp').onclick=function(){try{window.print();}catch(e){}};
+window.addEventListener('beforeprint',function(){S.pv=S.view;if(S.view!=='quadro'){S.view='quadro';draw();}});
+window.addEventListener('afterprint',function(){if(S.pv&&S.pv!==S.view){S.view=S.pv;draw();}});
 $('vw').onclick=function(e){var b=e.target.closest('[data-v]');if(b){S.view=b.dataset.v;lsSet('ec_view',S.view);draw();}};
 $('q').oninput=function(){S.q=this.value;draw();};
 $('chips').onclick=function(e){var b=e.target.closest('[data-s]');if(b){S.setor=b.dataset.s;draw();}};
