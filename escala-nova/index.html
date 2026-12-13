@@ -331,9 +331,21 @@ function isOpen(date){
   if(e&&typeof e.fechado==='boolean')return !e.fechado;
   return S.cfg.abertos.indexOf(dow(date))>=0;
 }
+const ORD_SETOR=['Cozinha','Bar','Salão','Gerência','Limpeza'];
+function ordSetor(n){const i=ORD_SETOR.indexOf(n);return i>=0?i:50;}
+function entradaTipica(id){
+  if(!S.week)return 99999;
+  const cnt={};let best=99999,bn=0;
+  for(let i=0;i<7;i++){
+    const t=turnoDe(getCode(id,addDays(S.week,i)));
+    if(t&&t.ini!=null){cnt[t.ini]=(cnt[t.ini]||0)+1;if(cnt[t.ini]>bn||(cnt[t.ini]===bn&&t.ini<best)){bn=cnt[t.ini];best=t.ini;}}
+  }
+  return best;
+}
 function pessoasAll(){
-  return Object.keys(S.equipe).map(id=>Object.assign({id:id},S.equipe[id])).filter(p=>p.ativo!==false)
-    .sort((a,b)=>((a.ordem==null?999:a.ordem)-(b.ordem==null?999:b.ordem))||String(a.nome).localeCompare(String(b.nome)));
+  const lst=Object.keys(S.equipe).map(id=>Object.assign({id:id},S.equipe[id])).filter(p=>p.ativo!==false);
+  lst.forEach(p=>{p._e=entradaTipica(p.id);});
+  return lst.sort((a,b)=>ordSetor(a.setor)-ordSetor(b.setor)||String(a.setor).localeCompare(String(b.setor))||(a._e-b._e)||((a.ordem==null?999:a.ordem)-(b.ordem==null?999:b.ordem))||String(a.nome).localeCompare(String(b.nome)));
 }
 function noSem(p,sem){
   if(p.tipo!=='freela')return true;
