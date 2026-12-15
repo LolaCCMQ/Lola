@@ -8,7 +8,7 @@
   --accent:#1D6B5B;--accent-fg:#FFFFFF;--accent-l:#DDEFEA;
   --warn:#8F5200;--warn-l:#FCEBCB;--err:#B3261E;--err-l:#F9DEDC;--ok:#1D6B5B;--ok-l:#DDEFEA;
   --cD:#8A5A00;--cD-l:#FBEBC4;--cI:#0B6B64;--cI-l:#D2EFEB;--cN:#3F46B0;--cN-l:#E0E2FA;
-  --cT:#5A5246;--cT-l:#E7E2D8;--cF:#8C3B3B;--cF-l:#F4E2E0;--cV:#2C5AA0;--cV-l:#E3ECF7;
+  --cT:#5A5246;--cT-l:#E7E2D8;--cF:#8C3B3B;--cF-l:#F4E2E0;--cV:#2C5AA0;--cV-l:#E3ECF7;--cFa:#A3231B;--cFa-l:#F9D3CE;--cAt:#6A4A9B;--cAt-l:#EAE0F6;
   color-scheme:light;
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -16,7 +16,7 @@
   --accent:#4DB7A0;--accent-fg:#06241D;--accent-l:#12312B;
   --warn:#E3A24A;--warn-l:#33240B;--err:#F08A83;--err-l:#3A1411;--ok:#4DB7A0;--ok-l:#12312B;
   --cD:#F0C060;--cD-l:#3A2B08;--cI:#5FD0C4;--cI-l:#0E2F2C;--cN:#9AA0F2;--cN-l:#20234A;
-  --cT:#CFC6B6;--cT-l:#332E26;--cF:#E49A9A;--cF-l:#3A1D1D;--cV:#9DBCE6;--cV-l:#1E2A3A;
+  --cT:#CFC6B6;--cT-l:#332E26;--cF:#E49A9A;--cF-l:#3A1D1D;--cV:#9DBCE6;--cV-l:#1E2A3A;--cFa:#FF9C92;--cFa-l:#4A1B17;--cAt:#C9B2EE;--cAt-l:#2E2145;
   color-scheme:dark;
 }}
 :root[data-theme="dark"]{
@@ -24,7 +24,7 @@
   --accent:#4DB7A0;--accent-fg:#06241D;--accent-l:#12312B;
   --warn:#E3A24A;--warn-l:#33240B;--err:#F08A83;--err-l:#3A1411;--ok:#4DB7A0;--ok-l:#12312B;
   --cD:#F0C060;--cD-l:#3A2B08;--cI:#5FD0C4;--cI-l:#0E2F2C;--cN:#9AA0F2;--cN-l:#20234A;
-  --cT:#CFC6B6;--cT-l:#332E26;--cF:#E49A9A;--cF-l:#3A1D1D;--cV:#9DBCE6;--cV-l:#1E2A3A;
+  --cT:#CFC6B6;--cT-l:#332E26;--cF:#E49A9A;--cF-l:#3A1D1D;--cV:#9DBCE6;--cV-l:#1E2A3A;--cFa:#FF9C92;--cFa-l:#4A1B17;--cAt:#C9B2EE;--cAt-l:#2E2145;
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -60,7 +60,7 @@ h1{font:600 19px 'Space Grotesk',system-ui,sans-serif;margin:0;letter-spacing:-.
 .legend{display:flex;gap:6px 8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-block:6px}
 .lg{display:inline-flex;gap:5px;align-items:center;border-radius:6px;padding:2px 8px;font-weight:600}
 .D{background:var(--cD-l);color:var(--cD)}.I{background:var(--cI-l);color:var(--cI)}.N{background:var(--cN-l);color:var(--cN)}
-.T{background:var(--cT-l);color:var(--cT)}.F{background:var(--cF-l);color:var(--cF)}.V{background:var(--cV-l);color:var(--cV)}
+.T{background:var(--cT-l);color:var(--cT)}.F{background:var(--cF-l);color:var(--cF)}.V{background:var(--cV-l);color:var(--cV)}.Fa{background:var(--cFa-l);color:var(--cFa)}.At{background:var(--cAt-l);color:var(--cAt)}
 .gridwrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:680px}
 table.g th,table.g td{padding:4px;border-bottom:1px solid var(--border);text-align:center;vertical-align:middle}
@@ -312,7 +312,7 @@ function habTxt(h){const p=String(h||'').split('-').map(Number);return p.length=
 function habInput(h){const q=String(h||'').split('-').map(Number);return q.length===2&&!isNaN(q[0])?m2t(q[0])+'-'+m2t(q[1]%1440):'';}
 function habCode(p){const h=p&&parseHab(p.hab);return h?catPorInicio(+h.split('-')[0])+':'+h:null;}
 function turnoDe(code){
-  if(!code||code==='F'||code==='V')return null;
+  if(!code||code==='F'||code==='V'||code==='FA'||code==='AT')return null;
   if(code.charAt(0)==='T'){const p=code.slice(2).split('-').map(Number);return {ini:p[0],fim:p[1],k:catPorInicio(p[0])};}
   if('DIN'.indexOf(code.charAt(0))>=0&&code.charAt(1)===':'){const p=code.slice(2).split('-').map(Number);return {ini:p[0],fim:p[1],k:catPorInicio(p[0])};}
   const t=S.cfg.turnos[code];return t?{ini:t.ini,fim:t.fim,k:code}:null;
@@ -422,7 +422,7 @@ function avaliar(sem,ps){
   const C=S.cfg.crit;
   const worked=(pid,dt)=>isOpen(dt)&&!!turnoDe(getCode(pid,dt));
   ps.forEach(p=>{
-    let horas=0,trab=0,blanks=0,folgas=0,ferias=0;
+    let horas=0,trab=0,blanks=0,folgas=0,ferias=0,faltas=0,atest=0;
     dates.forEach((dt,i)=>{
       if(!open[i]){folgas++;return;}
       const c=getCode(p.id,dt);
@@ -430,8 +430,10 @@ function avaliar(sem,ps){
       if(turnoDe(c)){trab++;horas+=horasDe(c);}
       else if(c==='F')folgas++;
       else if(c==='V')ferias++;
+      else if(c==='FA')faltas++;
+      else if(c==='AT')atest++;
     });
-    const info={horas:horas,trab:trab,blanks:blanks,folgas:folgas,ferias:ferias,avisos:[]};out.pp[p.id]=info;
+    const info={horas:horas,trab:trab,blanks:blanks,folgas:folgas,ferias:ferias,faltas:faltas,atest:atest,avisos:[]};out.pp[p.id]=info;
     out.vazios+=blanks;if(p.tipo!=='freela')out.horasTotal+=horas;
     const add=txt=>{info.avisos.push(txt);out.issues.push({nome:p.nome,txt:txt});};
     if(C.horasMax!=null&&horas>C.horasMax)add(fmtNum(horas)+'h na semana (máx. '+C.horasMax+'h)');
@@ -571,7 +573,7 @@ function weekLabel(sem){
 function legendHtml(){
   const t=S.cfg.turnos;
   return '<div class="legend"><span class="lg D">'+esc(t.D.nome)+': entra até 10h</span><span class="lg I">'+esc(t.I.nome)+': entra entre 10h e 14h</span><span class="lg N">'+esc(t.N.nome)+': entra a partir das 14h</span>'+
-    '<span class="lg F">Folga</span><span>Toque numa célula para escolher. Para preencher a semana toda de uma pessoa, toque em qualquer célula dela.</span></div>';
+    '<span class="lg F">Folga</span><span class="lg Fa">Falta</span><span class="lg At">Atestado</span><span>Toque numa célula para escolher. Para preencher a semana toda de uma pessoa, toque em qualquer célula dela.</span></div>';
 }
 
 function escalaHtml(){
@@ -622,6 +624,8 @@ function celHtml(pid,i,code){
   const nm='<span class="cn">'+esc(nomeCurto(pid))+'</span>';
   if(code==='F'){cls='F';inner=nm+'Folga';}
   else if(code==='V'){cls='V';inner=nm+'Férias';}
+  else if(code==='FA'){cls='Fa';inner=nm+'Falta';}
+  else if(code==='AT'){cls='At';inner=nm+'Atestado';}
   else if(t){
     cls=t.k;
     inner=nm+esc(S.cfg.turnos[t.k].nome)+'<small>'+fmtH(t.ini)+'–'+fmtH(t.fim)+'</small>';
@@ -646,7 +650,7 @@ function gradeHtml(sem,ps,dates,av){
       if(!isOpen(dt)){h+='<td class="x"></td>';return;}
       h+='<td>'+celHtml(p.id,i,getCode(p.id,dt))+'</td>';
     });
-    h+='<td class="tot'+(inf.avisos.length?' bad':'')+'" title="'+esc(p.nome+' · '+(p.funcao||'')+(inf.avisos.length?' · '+inf.avisos.join('; '):''))+'"><small class="tn">'+esc(nomeCurto(p.id))+'</small>'+fmtNum(inf.horas)+'h/'+(inf.folgas||0)+'F'+(inf.ferias?'/'+inf.ferias+'V':'')+(inf.avisos.length?' ⚠':'')+'</td></tr>';
+    h+='<td class="tot'+(inf.avisos.length?' bad':'')+'" title="'+esc(p.nome+' · '+(p.funcao||'')+(inf.avisos.length?' · '+inf.avisos.join('; '):''))+'"><small class="tn">'+esc(nomeCurto(p.id))+'</small>'+fmtNum(inf.horas)+'h/'+(inf.folgas||0)+'F'+(inf.ferias?'/'+inf.ferias+'V':'')+(inf.faltas?'/'+inf.faltas+'Fal':'')+(inf.atest?'/'+inf.atest+'At':'')+(inf.avisos.length?' ⚠':'')+'</td></tr>';
   });
   h+='</tbody><tfoot><tr class="grp"><th colspan="8">Trabalhando</th></tr><tr>';
   dates.forEach((dt,i)=>{
@@ -665,13 +669,13 @@ function gradeHtml(sem,ps,dates,av){
   });
   h+='<td class="tot"><b>'+fmtNum(totSem)+'h</b></td></tr>';
   h+='<tr class="grp"><th colspan="8" title="Pessoas em folga (F); dia fechado conta como folga para todos. Férias (V) aparecem à parte. Não inclui freelas">Folgas</th></tr><tr>';
-  let totF=0,totV=0;
+  let totF=0,totV=0,totFa=0,totAt=0;
   dates.forEach((dt,i)=>{
     if(!isOpen(dt)){h+='<td title="Dia fechado: conta como folga para todos">'+fixos.length+'</td>';totF+=fixos.length;return;}
-    let nf=0,nv=0;fixos.forEach(p=>{const c=getCode(p.id,dt);if(c==='F')nf++;else if(c==='V')nv++;});totF+=nf;totV+=nv;
-    h+='<td>'+nf+(nv?'<small style="color:var(--muted)"> +'+nv+'V</small>':'')+'</td>';
+    let nf=0,nv=0,nfa=0,nat=0;fixos.forEach(p=>{const c=getCode(p.id,dt);if(c==='F')nf++;else if(c==='V')nv++;else if(c==='FA')nfa++;else if(c==='AT')nat++;});totF+=nf;totV+=nv;totFa+=nfa;totAt+=nat;
+    h+='<td>'+nf+(nv||nfa||nat?'<small style="color:var(--muted)">'+(nv?' +'+nv+'V':'')+(nfa?' +'+nfa+'Fal':'')+(nat?' +'+nat+'At':'')+'</small>':'')+'</td>';
   });
-  h+='<td class="tot"><b>'+totF+'F</b>'+(totV?'<small>/'+totV+'V</small>':'')+'</td></tr></tfoot></table></div>'+legendHtml();
+  h+='<td class="tot"><b>'+totF+'F</b>'+(totV?'<small>/'+totV+'V</small>':'')+(totFa?'<small>/'+totFa+'Fal</small>':'')+(totAt?'<small>/'+totAt+'At</small>':'')+'</td></tr></tfoot></table></div>'+legendHtml();
   return h;
 }
 
@@ -808,7 +812,8 @@ function sheetHead(t,s){return '<button class="btn sm close" data-a="fechar">Fec
 function picksHtml(extra,cur,p){
   const hc=habCode(p);
   return '<div class="picks">'+(hc?'<button class="pick '+hc.charAt(0)+(cur===hc?' sel':'')+'" data-a="pick" data-k="'+hc+'">Horário habitual<small>'+habTxt(p.hab)+'</small></button>':'')+
-    '<button class="pick F'+(cur==='F'?' sel':'')+'" data-a="pick" data-k="F">Folga</button>'+'<button class="pick V'+(cur==='V'?' sel':'')+'" data-a="pick" data-k="V">Férias</button>'+extra+'</div>';
+    '<button class="pick F'+(cur==='F'?' sel':'')+'" data-a="pick" data-k="F">Folga</button>'+'<button class="pick V'+(cur==='V'?' sel':'')+'" data-a="pick" data-k="V">Férias</button>'+
+    '<button class="pick Fa'+(cur==='FA'?' sel':'')+'" data-a="pick" data-k="FA">Falta</button><button class="pick At'+(cur==='AT'?' sel':'')+'" data-a="pick" data-k="AT">Atestado</button>'+extra+'</div>';
 }
 function outroHtml(p,aberto,cur){
   const t=turnoDe(cur),h=t?(t.ini+'-'+t.fim):((p&&parseHab(p.hab))||'600-1080'),q=h.split('-').map(Number);
@@ -822,7 +827,17 @@ function cellSheet(pid,i){
     picksHtml('<button class="pick plain" data-a="pick" data-k="">Em branco</button><button class="pick plain" data-a="outro">Outro horário</button>',cur,p)+
     outroHtml(p,false,cur)+
     '<button class="btn" style="width:100%;margin-top:10px" data-a="pessoa" data-pid="'+esc(pid)+'">Preencher ou limpar a semana de '+esc(nomeCurto(pid))+'</button>'+
+    (p.tipo==='freela'?'<button class="btn" style="width:100%;margin-top:8px" data-a="editfreela" data-pid="'+esc(pid)+'">Editar nome e valor do freela</button>':'')+
     '<div class="h" style="margin-top:10px">O turno vira Dia, Inter ou Noite pela hora de entrada.</div>');
+}
+function editFreelaSheet(pid){
+  const p=S.equipe[pid]||{};ctx={pid:pid};
+  openSheet(sheetHead('Editar freela',p.nome||'')+
+    '<div class="fld"><label>Nome</label><input type="text" id="en" value="'+esc(p.nome||'')+'"></div>'+
+    '<div class="fields" style="margin-top:10px"><div class="fld"><label>Valor por hora (R$)</label><input type="number" inputmode="decimal" step="0.01" id="ev" value="'+(p.valorHora==null?'':p.valorHora)+'" placeholder="usa o da função"></div>'+
+    '<div class="fld"><label>Função</label><input type="text" id="ef" value="'+esc(p.funcao||'')+'"></div>'+
+    '<div class="fld"><label>Horário habitual (ex.: 8-17)</label><input type="text" id="eh" value="'+esc(habInput(p.hab))+'" placeholder="8-17"></div></div>'+
+    '<button class="btn pri" style="width:100%;margin-top:12px" data-a="salvarfreela">Salvar</button>');
 }
 function pessoaSheet(pid){
   const p=S.equipe[pid]||{};ctx={pid:pid};
@@ -886,7 +901,7 @@ function copiarSemanaAnterior(){
       const dt=addDays(S.week,i);
       if(!isOpen(dt)||getCode(p.id,dt))continue;
       const c=getCode(p.id,addDays(prev,i));
-      if(c){patch[i]=c;n++;}
+      if(c&&c!=='FA'&&c!=='AT'){patch[i]=c;n++;}
     }
     if(Object.keys(patch).length)writeCells(S.week,p.id,patch);
   });
@@ -940,6 +955,14 @@ document.addEventListener('click',e=>{
       writeDoc('equipe',id,{nome:nome,funcao:($('ff').value||'').trim()||'Freela',setor:($('fs').value||'').trim()||'Equipe',hab:hab,ordem:900,ativo:true,tipo:'freela',sem:S.week,valorHora:v});
       if($('fp').checked){const patch={};for(let i=0;i<7;i++){if(isOpen(addDays(S.week,i)))patch[i]=code;}writeCells(S.week,id,patch);}
       closeSheet();break;}
+    case 'editfreela':if(podeEscrever())editFreelaSheet(el.dataset.pid||ctx.pid);break;
+    case 'salvarfreela':{
+      const pp=S.equipe[ctx.pid];if(!pp)break;
+      const nome=($('en').value||'').trim();if(!nome){toast('O nome não pode ficar vazio.');break;}
+      const hv=$('eh').value.trim(),h=parseHab(hv);if(hv&&!h){toast('Use o formato 8-17 ou 08:00-17:00.');break;}
+      const v=$('ev').value===''?null:Number($('ev').value);
+      writeDoc('equipe',ctx.pid,Object.assign({},pp,{nome:nome,funcao:($('ef').value||'').trim()||'Freela',hab:h||null,valorHora:v}));
+      S._ncK=-1;closeSheet();break;}
     case 'rmfreela':{const pp=S.equipe[ctx.pid];if(pp)writeDoc('equipe',ctx.pid,Object.assign({},pp,{ativo:false}));closeSheet();break;}
     case 'equipe':if(podeEscrever())equipeSheet();break;
     case 'pronta':{

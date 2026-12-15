@@ -56,6 +56,7 @@ table.g tr.grp th{background:var(--surface2);text-align:left;font-size:11px;lett
 .cel small{display:block;font-weight:500;font-size:11px;opacity:.85}
 .cel.D{background:var(--cD-l);color:var(--cD)}.cel.I{background:var(--cI-l);color:var(--cI)}.cel.N{background:var(--cN-l);color:var(--cN)}
 .cel.F{background:var(--cF-l);color:var(--cF)}.cel.V{background:var(--cV-l);color:var(--cV)}
+.cel.A,.c.A{background:var(--surface2);color:var(--muted)}
 .cel.E{border:1.5px dashed var(--border);background:transparent;color:var(--muted);font-weight:500}
 td.x{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--surface2) 6px 12px)}
 td.cl{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--border) 6px 7px)}
@@ -224,7 +225,7 @@ function abertos(){return Array.isArray(S.cfg&&S.cfg.abertos)?S.cfg.abertos:[1,2
 function isOpen(dt){var e=S.exc[dt];if(e&&typeof e.fechado==='boolean')return !e.fechado;return abertos().indexOf((parse(dt).getDay()+6)%7)>=0;}
 function cell(pid,i){var d=S.turnos[S.week+'_'+pid];return d&&d.d?(d.d[i]||''):'';}
 function parseCode(c){
-  if(!c)return null;if(c==='F'||c==='V')return {k:c};
+  if(!c)return null;if(c==='F'||c==='V')return {k:c};if(c==='FA'||c==='AT')return {k:'A'};
   var m=/^([DINT]):(\d+)-(\d+)$/.exec(c);
   if(m){var ini=+m[2],k=ini<=600?'D':(ini>=840?'N':'I');return {k:k,t:fmtH(ini)+'–'+fmtH(+m[3]),tc:fmtC(ini)+'–'+fmtC(+m[3])};}
   var cfg=(S.cfg&&S.cfg.turnos)||{},t=cfg[c];
@@ -238,6 +239,7 @@ function cellHtml(c,closed,nm){
   if(!p)return '<span class="c X">'+n+'—</span>';
   if(p.k==='F')return '<span class="c F">'+n+'Folga</span>';
   if(p.k==='V')return '<span class="c V">'+n+'Férias</span>';
+  if(p.k==='A')return '<span class="c A">'+n+'Ausente</span>';
   return '<span class="c '+p.k+'">'+n+esc(S.view==='tabela'&&window.innerWidth<=760?p.tc:p.t)+'</span>';
 }
 function celG(c,closed,nm){
@@ -247,6 +249,7 @@ function celG(c,closed,nm){
   if(!p)return '<div class="cel E">'+n+'—</div>';
   if(p.k==='F')return '<div class="cel F">'+n+'Folga</div>';
   if(p.k==='V')return '<div class="cel V">'+n+'Férias</div>';
+  if(p.k==='A')return '<div class="cel A">'+n+'Ausente</div>';
   var cat={D:'Dia',I:'Inter',N:'Noite'}[p.k]||'';
   return '<div class="cel '+p.k+'">'+n+cat+'<small>'+esc(p.t)+'</small></div>';
 }
