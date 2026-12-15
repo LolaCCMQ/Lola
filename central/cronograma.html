@@ -394,8 +394,22 @@ function fmtMin(m){m=Math.round(+m||0); if(!m)return ''; const hh=Math.floor(m/6
   return hh? (hh+'h'+(mm?String(mm).padStart(2,'0'):'')) : (mm+' min');}
 
 /* ---------- banco (ou demonstração) ---------- */
+/* 15/12 (Bianca): o banco devolve no máximo 1000 linhas por pedido. Tabelas grandes
+   (estoque, contagens, lançamentos) ficavam cortadas sem aviso. Leituras sem limit
+   agora vêm em páginas de 1000 até acabar. */
+function _pagQ(q,extra){ q=q||''; return q+(q.indexOf('?')>=0?'&':'?')+extra; }
+async function _pagAll(get,hasOrder){ const PG=1000;
+  const first=await get(PG,0,''); if(!Array.isArray(first)||first.length<PG) return first;
+  const ord=hasOrder?'':'&order=id.asc'; let out=[];
+  try{ for(let off=0;;off+=PG){ const pg=await get(PG,off,ord); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
+  catch(e){ if(!ord) throw e; out=first.slice(); for(let off=PG;;off+=PG){ const pg=await get(PG,off,''); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
+  return out; }
 async function api(path){
   if(DEMO) return demoApi(path);
+  if(!/[?&](limit|offset)=/.test(path)) return _pagAll(function(l,o,ord){ return _api1(_pagQ(path,'limit='+l+'&offset='+o+ord)); }, /[?&]order=/.test(path));
+  return _api1(path);
+}
+async function _api1(path){
   await lolaEnsure();
   const r=await fetch(SB_URL+'/rest/v1/'+path,{headers:lolaHeaders()});
   if(!r.ok) throw new Error(await r.text());
