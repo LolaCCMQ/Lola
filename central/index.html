@@ -690,7 +690,18 @@ function fmtData(d){if(!d)return'';const[y,m,dd]=d.split('-');return `${dd}/${m}
 function mesDe(n){return (n.data_emissao||'').slice(0,7);}
 function compLabel(c){if(!c)return'';const[y,m]=c.split('-');const M=['','Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];return `${M[+m]||m} ${y}`;}
 
-async function api(path){ await lolaEnsure(); const r=await fetch(SB_URL+'/rest/v1/'+path,{headers:lolaHeaders()}); if(!r.ok)throw new Error(await r.text()); return r.json(); }
+/* 15/12 (Bianca): o banco devolve no máximo 1000 linhas por pedido. Tabelas grandes
+   (estoque, contagens, lançamentos) ficavam cortadas sem aviso. Leituras sem limit
+   agora vêm em páginas de 1000 até acabar. */
+function _pagQ(q,extra){ q=q||''; return q+(q.indexOf('?')>=0?'&':'?')+extra; }
+async function _pagAll(get,hasOrder){ const PG=1000;
+  const first=await get(PG,0,''); if(!Array.isArray(first)||first.length<PG) return first;
+  const ord=hasOrder?'':'&order=id.asc'; let out=[];
+  try{ for(let off=0;;off+=PG){ const pg=await get(PG,off,ord); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
+  catch(e){ if(!ord) throw e; out=first.slice(); for(let off=PG;;off+=PG){ const pg=await get(PG,off,''); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
+  return out; }
+async function api(path){ if(/[?&](limit|offset)=/.test(path)) return _api1(path); return _pagAll(function(l,o,ord){ return _api1(_pagQ(path,'limit='+l+'&offset='+o+ord)); }, /[?&]order=/.test(path)); }
+async function _api1(path){ await lolaEnsure(); const r=await fetch(SB_URL+'/rest/v1/'+path,{headers:lolaHeaders()}); if(!r.ok)throw new Error(await r.text()); return r.json(); }
 async function post(path, body, prefer){ await lolaEnsure(); const h=lolaHeaders(); h['Content-Type']='application/json'; if(prefer)h['Prefer']=prefer;
   const r=await fetch(SB_URL+'/rest/v1/'+path,{method:'POST',headers:h,body:JSON.stringify(body)}); if(!r.ok)throw new Error(await r.text());
   return r.status===204?null:r.json().catch(()=>null); }
