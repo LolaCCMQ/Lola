@@ -400,7 +400,22 @@ const SB_URL='https://mvjbsdpfjhywhaonvpfl.supabase.co';
 // Chave nova (publishable) — mesma do Reuniões & Tarefas. Substitui a JWT anon legada.
 const SB_KEY='sb_publishable_VMJzYe1AwL9zEoFs-ljUIw_OOkDpqhy';
 const H={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
+/* 15/12 (Bianca): o banco devolve no máximo 1000 linhas por pedido. Tabelas grandes
+   (estoque, contagens, lançamentos) ficavam cortadas sem aviso. Leituras sem limit
+   agora vêm em páginas de 1000 até acabar. */
+function _pagQ(q,extra){ q=q||''; return q+(q.indexOf('?')>=0?'&':'?')+extra; }
+async function _pagAll(get,hasOrder){ const PG=1000;
+  const first=await get(PG,0,''); if(!Array.isArray(first)||first.length<PG) return first;
+  const ord=hasOrder?'':'&order=id.asc'; let out=[];
+  try{ for(let off=0;;off+=PG){ const pg=await get(PG,off,ord); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
+  catch(e){ if(!ord) throw e; out=first.slice(); for(let off=PG;;off+=PG){ const pg=await get(PG,off,''); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
+  return out; }
 function api(path,opts){
+  opts=opts||{};
+  if((!opts.method||opts.method==='GET') && !/[?&](limit|offset)=/.test(path) && !(opts.headers&&(opts.headers.Range||opts.headers.Prefer))) return _pagAll(function(l,o,ord){ return _api1(_pagQ(path,'limit='+l+'&offset='+o+ord),opts); }, /[?&]order=/.test(path));
+  return _api1(path,opts);
+}
+function _api1(path,opts){
   opts=opts||{};
   // timeout de 12s: nunca mais "Carregando…" pra sempre
   const ctrl=new AbortController();
