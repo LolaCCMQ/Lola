@@ -79,6 +79,8 @@ tr.grp th{background:var(--surface2);text-align:left;font-size:11px;letter-spaci
 .cel{display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;min-width:84px;min-height:58px;border-radius:9px;border:1px solid transparent;padding:3px 2px;font-weight:700;font-size:13px;line-height:1.2}
 .cel .cn{font-weight:500;font-size:11.5px;opacity:.9;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 table.gn{min-width:760px}
+.cel .pg{font-weight:600;font-size:10.5px;opacity:1}
+.cel.hv{box-shadow:inset 0 0 0 1.5px currentColor}
 td.tot small.tn{display:block;font-weight:500;font-size:11px;color:var(--muted)}
 tfoot tr.grp th{position:static;font-size:10px;padding:4px 10px}
 .cel small{display:block;font-weight:500;font-size:11px;opacity:.85}
@@ -270,7 +272,8 @@ const DEF={
   turnos:{D:{nome:'Dia',ini:600,fim:1080},I:{nome:'Inter',ini:840,fim:1320},N:{nome:'Noite',ini:1020,fim:1380}},
   abertos:[1,2,3,4,5,6],horario:{abre:10,fecha:23},intervalo:60,
   crit:{horasMax:42,maxSeguidos:null,folgasMin:null,descansoMin:null},
-  minSetor:{Cozinha:2},custos:{},orcamento:null
+  minSetor:{Cozinha:2},custos:{},orcamento:null,
+  pagto:{freelaHora:15,freelaLider:18.75}
 };
 function mergeCfg(s){
   s=s||{};
@@ -281,6 +284,7 @@ function mergeCfg(s){
     crit:Object.assign({},DEF.crit,s.crit||{}),
     minSetor:Object.assign({},s.minSetor||(Object.keys(s).length?{}:DEF.minSetor)),
     custos:Object.assign({},s.custos||{}),
+    pagto:Object.assign({},DEF.pagto,s.pagto||{}),
     orcamento:s.orcamento!=null?s.orcamento:null};
 }
 
@@ -326,6 +330,26 @@ function getCode(pid,date){
   const doc=S.turnos[monday(date)+'_'+pid];
   if(!doc||!doc.d)return '';
   return doc.d[dow(date)]||'';
+}
+function getKey(pid,key,sem){
+  const doc=S.turnos[(sem||S.week)+'_'+pid];
+  return doc&&doc.d&&doc.d[key]!=null&&doc.d[key]!==''?doc.d[key]:null;
+}
+function taxaHora(p){
+  if(p.valorHora!=null&&p.valorHora!==''&&!isNaN(Number(p.valorHora)))return Number(p.valorHora);
+  const g=S.cfg.pagto||DEF.pagto;
+  return Number(p.lider?g.freelaLider:g.freelaHora);
+}
+/* valor pago em um dia: manual (dobra, hora extra, ajuste) ou, para freela, horas x valor da hora */
+function pagoCell(p,i){
+  const dt=addDays(S.week,i),code=getCode(p.id,dt),t=turnoDe(code);
+  if(!t)return null;
+  const h=horasDe(code),v=getKey(p.id,'v'+i),tag=getKey(p.id,'o'+i);
+  let auto=null;
+  if(p.tipo==='freela'){const r=taxaHora(p);if(!isNaN(r))auto=h*r;}
+  if(v!=null&&!isNaN(Number(v)))return {valor:Number(v),auto:auto,tag:tag,manual:true,horas:h};
+  if(auto!=null)return {valor:auto,auto:auto,tag:tag,manual:false,horas:h};
+  return tag?{valor:0,auto:null,tag:tag,manual:false,horas:h}:null;
 }
 function isOpen(date){
   const e=S.exc[date];
@@ -419,7 +443,7 @@ function faixas(hs){
 function avaliar(sem,ps){
   const dates=[0,1,2,3,4,5,6].map(i=>addDays(sem,i));
   const open=dates.map(isOpen);
-  const out={issues:[],pp:{},custo:0,semRate:[],freelaN:0,freelaCusto:0,vazios:0,horasTotal:0,diasRuins:{}};
+  const out={issues:[],pp:{},custo:0,semRate:[],freelaN:0,freelaCusto:0,vazios:0,horasTotal:0,diasRuins:{},pagoDia:[0,0,0,0,0,0,0],pagoTot:0};
   const C=S.cfg.crit;
   const worked=(pid,dt)=>isOpen(dt)&&!!turnoDe(getCode(pid,dt));
   ps.forEach(p=>{
@@ -456,10 +480,18 @@ function avaliar(sem,ps){
         if(gap<C.descansoMin){add('só '+fmtNum(gap)+'h de descanso entre '+fmtDia(a)+' e '+fmtDia(b)+' (mín. '+C.descansoMin+'h)');break;}
       }
     }
-    const rate=(p.valorHora!=null&&p.valorHora!=='')?p.valorHora:S.cfg.custos[p.funcao];
-    if(p.tipo==='freela'&&horas>0){out.freelaN++;if(rate!=null&&rate!==''&&!isNaN(Number(rate)))out.freelaCusto+=horas*Number(rate);}
-    if(rate!=null&&rate!==''&&!isNaN(Number(rate)))out.custo+=horas*Number(rate);
-    else if(horas>0&&out.semRate.indexOf(p.funcao||'(sem função)')<0)out.semRate.push(p.funcao||'(sem função)');
+    let pago=0;
+    for(let i=0;i<7;i++){const pc=pagoCell(p,i);if(pc&&(p.tipo==='freela'||pc.manual)){pago+=pc.valor;out.pagoDia[i]+=pc.valor;}}
+    info.pago=pago;out.pagoTot+=pago;
+    if(p.tipo==='freela'){
+      if(horas>0)out.freelaN++;
+      out.freelaCusto+=pago;out.custo+=pago;
+    }else{
+      const rate=(p.valorHora!=null&&p.valorHora!=='')?p.valorHora:S.cfg.custos[p.funcao];
+      if(rate!=null&&rate!==''&&!isNaN(Number(rate)))out.custo+=horas*Number(rate);
+      else if(horas>0&&out.semRate.indexOf(p.funcao||'(sem função)')<0)out.semRate.push(p.funcao||'(sem função)');
+      out.custo+=pago;
+    }
   });
   const ab=S.cfg.horario.abre,fe=S.cfg.horario.fecha;
   const setores=[];ps.forEach(p=>{if(setores.indexOf(p.setor)<0)setores.push(p.setor);});
@@ -619,7 +651,7 @@ function nomeCurto(pid){
   }
   return S._nc[pid]||'';
 }
-function celHtml(pid,i,code){
+function celHtml(pid,i,code,pp){
   const t=turnoDe(code);
   let cls,inner;
   const nm='<span class="cn">'+esc(nomeCurto(pid))+'</span>';
@@ -631,7 +663,9 @@ function celHtml(pid,i,code){
     cls=t.k;
     inner=nm+esc(S.cfg.turnos[t.k].nome)+'<small>'+fmtH(t.ini)+'–'+fmtH(t.fim)+'</small>';
   }else{cls='E';inner=nm+'+';}
-  return '<button class="cel '+cls+'" data-a="cel" data-pid="'+esc(pid)+'" data-d="'+i+'" aria-label="'+DIASL[i]+'">'+inner+'</button>';
+  let hv='',ttl='';
+  if(t&&pp){const pc=pagoCell(pp,i);if(pc&&(pc.manual||pc.tag||pp.tipo==='freela')){hv=' hv';ttl=(pc.tag?(pc.tag==='dobra'?'Dobra':'Hora extra')+' · ':'')+fmtMoney(pc.valor);inner+='<small class="pg">'+(pc.tag?(pc.tag==='dobra'?'Dobra ':'Extra '):'')+fmtMoney(pc.valor)+'</small>';}}
+  return '<button class="cel '+cls+hv+'" data-a="cel" data-pid="'+esc(pid)+'" data-d="'+i+'" aria-label="'+DIASL[i]+'"'+(ttl?' title="'+esc(ttl)+'"':'')+'>'+inner+'</button>';
 }
 
 function gradeHtml(sem,ps,dates,av){
@@ -649,9 +683,9 @@ function gradeHtml(sem,ps,dates,av){
     h+='<tr>';
     dates.forEach((dt,i)=>{
       if(!isOpen(dt)){h+='<td class="x"></td>';return;}
-      h+='<td>'+celHtml(p.id,i,getCode(p.id,dt))+'</td>';
+      h+='<td>'+celHtml(p.id,i,getCode(p.id,dt),p)+'</td>';
     });
-    h+='<td class="tot'+(inf.avisos.length?' bad':'')+'" title="'+esc(p.nome+' · '+(p.funcao||'')+(inf.avisos.length?' · '+inf.avisos.join('; '):''))+'"><small class="tn">'+esc(nomeCurto(p.id))+'</small>'+fmtNum(inf.horas)+'h/'+(inf.folgas||0)+'F'+(inf.ferias?'/'+inf.ferias+'V':'')+(inf.faltas?'/'+inf.faltas+'Fal':'')+(inf.atest?'/'+inf.atest+'At':'')+(inf.avisos.length?' ⚠':'')+'</td></tr>';
+    h+='<td class="tot'+(inf.avisos.length?' bad':'')+'" title="'+esc(p.nome+' · '+(p.funcao||'')+(inf.avisos.length?' · '+inf.avisos.join('; '):''))+'"><small class="tn">'+esc(nomeCurto(p.id))+'</small>'+fmtNum(inf.horas)+'h/'+(inf.folgas||0)+'F'+(inf.ferias?'/'+inf.ferias+'V':'')+(inf.faltas?'/'+inf.faltas+'Fal':'')+(inf.atest?'/'+inf.atest+'At':'')+(inf.avisos.length?' ⚠':'')+(inf.pago>0?'<small class="tn" style="color:var(--fg)">'+fmtMoney(inf.pago)+'</small>':'')+'</td></tr>';
   });
   h+='</tbody><tfoot><tr class="grp"><th colspan="8">Trabalhando</th></tr><tr>';
   dates.forEach((dt,i)=>{
@@ -676,7 +710,9 @@ function gradeHtml(sem,ps,dates,av){
     let nf=0,nv=0,nfa=0,nat=0;fixos.forEach(p=>{const c=getCode(p.id,dt);if(c==='F')nf++;else if(c==='V')nv++;else if(c==='FA')nfa++;else if(c==='AT')nat++;});totF+=nf;totV+=nv;totFa+=nfa;totAt+=nat;
     h+='<td>'+nf+(nv||nfa||nat?'<small style="color:var(--muted)">'+(nv?' +'+nv+'V':'')+(nfa?' +'+nfa+'Fal':'')+(nat?' +'+nat+'At':'')+'</small>':'')+'</td>';
   });
-  h+='<td class="tot"><b>'+totF+'F</b>'+(totV?'<small>/'+totV+'V</small>':'')+(totFa?'<small>/'+totFa+'Fal</small>':'')+(totAt?'<small>/'+totAt+'At</small>':'')+'</td></tr></tfoot></table></div>'+legendHtml();
+  h+='<td class="tot"><b>'+totF+'F</b>'+(totV?'<small>/'+totV+'V</small>':'')+(totFa?'<small>/'+totFa+'Fal</small>':'')+(totAt?'<small>/'+totAt+'At</small>':'')+'</td></tr>'+
+  (av.pagoTot>0?'<tr class="grp"><th colspan="8" title="Freelas (horas x valor da hora) e valores lançados à mão, como dobra e hora extra">Freelas e extras (R$)</th></tr><tr>'+dates.map((dt,i)=>'<td>'+(isOpen(dt)&&av.pagoDia[i]>0?fmtMoney(av.pagoDia[i]):'')+'</td>').join('')+'<td class="tot"><b>'+fmtMoney(av.pagoTot)+'</b></td></tr>':'')+
+  '</tfoot></table></div>'+legendHtml();
   return h;
 }
 
@@ -781,6 +817,9 @@ function gestaoHtml(){
   }
   h+='</div>';
   h+='<div class="card"><h2>Turnos</h2><p class="h">Não há horário padrão. Cada pessoa tem o seu horário habitual (em Equipe) e o turno é classificado pela hora de entrada: Dia até 10h, Inter entre 10h e 14h, Noite a partir das 14h.</p></div>';
+  h+='<div class="card"><h2>Valor da hora do freela</h2><p class="h">O sistema calcula o pagamento de cada freela pelas horas do turno (já sem o intervalo) × o valor da hora. Dá para trocar por outro valor em cada dia, ou por freela.</p><div class="fields">'+
+    '<div class="fld"><label>Freela (R$/h)</label><input type="number" inputmode="decimal" step="0.01" data-cfg="pagto.freelaHora" data-t="num" value="'+c.pagto.freelaHora+'"'+(S.isAdmin?'':' disabled')+'></div>'+
+    '<div class="fld"><label>Freela líder (R$/h)</label><input type="number" inputmode="decimal" step="0.01" data-cfg="pagto.freelaLider" data-t="num" value="'+c.pagto.freelaLider+'"'+(S.isAdmin?'':' disabled')+'></div></div></div>';
   if(funcoes.length){
     h+='<div class="card"><h2>Custo por hora, por função</h2><p class="h">Usado para estimar o custo da semana. Funções sem valor ficam fora da estimativa.</p><div class="fields">'+
       funcoes.map(f=>'<div class="fld"><label>'+esc(f)+'</label><input type="number" inputmode="decimal" step="0.01" data-cfg="custos.'+esc(f)+'" data-t="num" value="'+(c.custos[f]==null?'':c.custos[f])+'" placeholder="R$/h"'+(S.isAdmin?'':' disabled')+'></div>').join('')+'</div></div>';
@@ -826,16 +865,29 @@ function cellSheet(pid,i){
   ctx={pid:pid,i:i};
   openSheet(sheetHead(p.nome,DIASL[i]+', '+fmtDia(dt))+
     picksHtml('<button class="pick plain" data-a="pick" data-k="">Em branco</button><button class="pick plain" data-a="outro">Outro horário</button>',cur,p)+
-    outroHtml(p,false,cur)+
+    outroHtml(p,false,cur)+valorHtml(p,i,cur)+
     '<button class="btn" style="width:100%;margin-top:10px" data-a="pessoa" data-pid="'+esc(pid)+'">Preencher ou limpar a semana de '+esc(nomeCurto(pid))+'</button>'+
     (p.tipo==='freela'?'<button class="btn" style="width:100%;margin-top:8px" data-a="editfreela" data-pid="'+esc(pid)+'">Editar nome e valor do freela</button>':'')+
     '<div class="h" style="margin-top:10px">O turno vira Dia, Inter ou Noite pela hora de entrada.</div>');
+}
+function valorHtml(p,i,cur){
+  if(!turnoDe(cur))return '';
+  const pc=pagoCell(p,i)||{},v=getKey(p.id,'v'+i),tag=getKey(p.id,'o'+i),h=horasDe(cur);
+  let dica;
+  if(p.tipo==='freela')dica='Pelo horário: '+fmtNum(h)+'h × '+fmtMoney(taxaHora(p))+' = <b>'+fmtMoney(h*taxaHora(p))+'</b>. Preencha para trocar por outro valor.';
+  else dica='Preencha só se a pessoa estiver dobrando ou fazendo hora extra neste dia.';
+  return '<div class="card" style="margin-top:12px;padding:12px"><div style="font-weight:700;margin-bottom:6px">Valor desta jornada</div>'+
+    '<div class="fields"><div class="fld"><label>Valor (R$)</label><input type="number" inputmode="decimal" step="0.01" id="cv" value="'+(v==null?'':v)+'" placeholder="'+(pc.auto!=null?String(Math.round(pc.auto*100)/100):'sem valor')+'"></div>'+
+    '<div class="fld"><label>Situação</label><select id="ct"><option value="">Normal</option><option value="dobra"'+(tag==='dobra'?' selected':'')+'>Dobra</option><option value="extra"'+(tag==='extra'?' selected':'')+'>Hora extra</option></select></div></div>'+
+    '<div class="h" style="margin-top:6px">'+dica+'</div>'+
+    '<button class="btn pri" style="width:100%;margin-top:8px" data-a="salvarvalor">Salvar valor</button></div>';
 }
 function editFreelaSheet(pid){
   const p=S.equipe[pid]||{};ctx={pid:pid};
   openSheet(sheetHead('Editar freela',p.nome||'')+
     '<div class="fld"><label>Nome</label><input type="text" id="en" value="'+esc(p.nome||'')+'"></div>'+
-    '<div class="fields" style="margin-top:10px"><div class="fld"><label>Valor por hora (R$)</label><input type="number" inputmode="decimal" step="0.01" id="ev" value="'+(p.valorHora==null?'':p.valorHora)+'" placeholder="usa o da função"></div>'+
+    '<div class="fields" style="margin-top:10px"><div class="fld"><label>Valor por hora (R$)</label><input type="number" inputmode="decimal" step="0.01" id="ev" value="'+(p.valorHora==null?'':p.valorHora)+'" placeholder="padrão: '+fmtMoney(p.lider?S.cfg.pagto.freelaLider:S.cfg.pagto.freelaHora)+'"></div>'+
+    '<label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="el"'+(p.lider?' checked':'')+'> <span>Freela líder ('+fmtMoney(S.cfg.pagto.freelaLider)+'/h)</span></label>'+
     '<div class="fld"><label>Função</label><input type="text" id="ef" value="'+esc(p.funcao||'')+'"></div>'+
     '<div class="fld"><label>Horário habitual (ex.: 8-17)</label><input type="text" id="eh" value="'+esc(habInput(p.hab))+'" placeholder="8-17"></div></div>'+
     '<button class="btn pri" style="width:100%;margin-top:12px" data-a="salvarfreela">Salvar</button>');
@@ -853,7 +905,8 @@ function freelaSheet(){
     '<div class="fld"><label>Nome</label><input type="text" id="fn" placeholder="Nome do freela"></div>'+
     '<div class="fields" style="margin-top:10px"><div class="fld"><label>Setor</label><input type="text" id="fs" list="setores" value="'+esc(def)+'"></div>'+
     '<div class="fld"><label>Função</label><input type="text" id="ff" value="Freela"></div>'+
-    '<div class="fld"><label>Valor por hora (R$, opcional)</label><input type="number" inputmode="decimal" step="0.01" id="fv" placeholder="usa o da função"></div>'+
+    '<div class="fld"><label>Valor por hora (R$, opcional)</label><input type="number" inputmode="decimal" step="0.01" id="fv" placeholder="padrão: '+fmtMoney(S.cfg.pagto.freelaHora)+'"></div>'+
+    '<label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fl"> <span>Freela líder ('+fmtMoney(S.cfg.pagto.freelaLider)+'/h)</span></label>'+
     '<div class="fld"><label>Horário (ex.: 8-17)</label><input type="text" id="ft" placeholder="8-17"></div></div>'+
     '<label style="display:flex;gap:8px;align-items:center;margin:12px 0;font-size:13px"><input type="checkbox" id="fp" style="width:auto;min-height:0"> Já preencher todos os dias abertos desta semana</label>'+
     '<button class="btn pri" style="width:100%" data-a="addfreela">Adicionar freela</button>');
@@ -937,7 +990,7 @@ document.addEventListener('click',e=>{
       if(ctx.i!=null)setCell(ctx.pid,ctx.i,oc);else fillBlank(ctx.pid,oc);
       closeSheet();break;}
     case 'limpar':{
-      const patch={};for(let i=0;i<7;i++)patch[i]='';
+      const patch={};for(let i=0;i<7;i++){patch[i]='';patch['v'+i]=null;patch['o'+i]=null;}
       writeCells(S.week,ctx.pid,patch);closeSheet();break;}
     case 'fechardia':{
       const dt=addDays(S.week,ctx.i),m=($('motivo').value||'').trim();
@@ -953,16 +1006,21 @@ document.addEventListener('click',e=>{
       const v=$('fv').value===''?null:Number($('fv').value),hab=parseHab($('ft').value);
       if(!hab){toast('Informe o horário do freela, por exemplo 8-17.');break;}
       const code=catPorInicio(+hab.split('-')[0])+':'+hab;
-      writeDoc('equipe',id,{nome:nome,funcao:($('ff').value||'').trim()||'Freela',setor:($('fs').value||'').trim()||'Equipe',hab:hab,ordem:900,ativo:true,tipo:'freela',sem:S.week,valorHora:v});
+      writeDoc('equipe',id,{nome:nome,funcao:($('ff').value||'').trim()||'Freela',setor:($('fs').value||'').trim()||'Equipe',hab:hab,ordem:900,ativo:true,tipo:'freela',sem:S.week,valorHora:v,lider:$('fl').checked});
       if($('fp').checked){const patch={};for(let i=0;i<7;i++){if(isOpen(addDays(S.week,i)))patch[i]=code;}writeCells(S.week,id,patch);}
       closeSheet();break;}
+    case 'salvarvalor':{
+      if(!podeEscrever())break;
+      const i=ctx.i,pid=ctx.pid,raw=$('cv').value,tag=$('ct').value;
+      const patch={};patch['v'+i]=raw===''?null:Number(raw);patch['o'+i]=tag||null;
+      writeCells(S.week,pid,patch);closeSheet();break;}
     case 'editfreela':if(podeEscrever())editFreelaSheet(el.dataset.pid||ctx.pid);break;
     case 'salvarfreela':{
       const pp=S.equipe[ctx.pid];if(!pp)break;
       const nome=($('en').value||'').trim();if(!nome){toast('O nome não pode ficar vazio.');break;}
       const hv=$('eh').value.trim(),h=parseHab(hv);if(hv&&!h){toast('Use o formato 8-17 ou 08:00-17:00.');break;}
       const v=$('ev').value===''?null:Number($('ev').value);
-      writeDoc('equipe',ctx.pid,Object.assign({},pp,{nome:nome,funcao:($('ef').value||'').trim()||'Freela',hab:h||null,valorHora:v}));
+      writeDoc('equipe',ctx.pid,Object.assign({},pp,{nome:nome,funcao:($('ef').value||'').trim()||'Freela',hab:h||null,valorHora:v,lider:$('el').checked}));
       S._ncK=-1;closeSheet();break;}
     case 'rmfreela':{const pp=S.equipe[ctx.pid];if(pp)writeDoc('equipe',ctx.pid,Object.assign({},pp,{ativo:false}));closeSheet();break;}
     case 'equipe':if(podeEscrever())equipeSheet();break;
