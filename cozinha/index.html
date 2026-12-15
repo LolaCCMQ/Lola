@@ -509,7 +509,27 @@ td .sub{font-size:10px;color:var(--ts);margin-top:2px;}
 const SB='https://mvjbsdpfjhywhaonvpfl.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12amJzZHBmamh5d2hhb252cGZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4MDk2OTAsImV4cCI6MjA5NTM4NTY5MH0.i_3sqgQa6umsIYBmAwWz_NP6nYuT3GfIZid24zHXSEI';
 
+/* 15/12 (Bianca): o banco devolve no máximo 1000 linhas por pedido. Tabelas que passaram
+   disso (notas já lançadas, movimentos de estoque, contagens) vinham cortadas sem aviso —
+   ex.: nota lançada voltava pra lista da Entrada de Notas. Leituras sem limit agora vêm
+   em páginas de 1000 até acabar. */
+function _pagQ(q,extra){ q=q||''; return q+(q.indexOf('?')>=0?'&':'?')+extra; }
+async function _pagAll(get,hasOrder){ const PG=1000;
+  const first=await get(PG,0,''); if(!Array.isArray(first)||first.length<PG) return first;
+  const ord=hasOrder?'':'&order=id.asc'; let out=[];
+  try{ for(let off=0;;off+=PG){ const pg=await get(PG,off,ord); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
+  catch(e){ if(!ord) throw e; out=first.slice(); for(let off=PG;;off+=PG){ const pg=await get(PG,off,''); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
+  return out; }
+const _RPC_LEITURA=['rpc/ccmq_notas_estoque'];
 async function db(table,method,body,qs){
+  method=method||'GET';qs=qs||'';
+  if(!/[?&](limit|offset)=/.test(qs)){
+    if(method==='GET') return _pagAll(function(l,o,ord){ return _db1(table,'GET',null,_pagQ(qs,'limit='+l+'&offset='+o+ord)); }, /[?&]order=/.test(qs));
+    if(method==='POST' && _RPC_LEITURA.indexOf(table)>=0) return _pagAll(function(l,o){ return _db1(table,'POST',body,_pagQ(qs,'limit='+l+'&offset='+o)); }, true);
+  }
+  return _db1(table,method,body,qs);
+}
+async function _db1(table,method,body,qs){
   method=method||'GET';qs=qs||'';
   const o={method,headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=representation'}};
   if(body)o.body=JSON.stringify(body);
@@ -7277,7 +7297,7 @@ async function pgEntradaNotas(c){
   try{
     const [notasXml,lancadas,mapa,insumos,manuaisMov]=await Promise.all([
       db('rpc/ccmq_notas_estoque','POST',{}),
-      db('lola_ccmq_estoque_nota','GET',null,'?select=chave'),
+      db('lola_ccmq_estoque_nota','GET',null,'?select=chave&order=chave.asc'),
       /* mapa UNIFICADO (17/07): antes cada app tinha o seu, com normalização
          diferente — o Lola gravava 'brownie', a Central 'BROWNIE'. Mesmo dado,
          chaves incompatíveis: o Lola só reconhecia 15 de 586 itens de junho.
