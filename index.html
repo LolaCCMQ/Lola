@@ -1931,6 +1931,21 @@ async function hortiDelProd(id){
 
 /* ===== Compras no Cartão ===== */
 var COMPRAS=[], CART_F={status:'',empresa:'',cartao:'',mes:'',de:'',ate:'',categoria:''};
+/* 15/12 (Bianca): busca por palavra + aviso de possível duplicada (mesmo valor, datas até 3 dias de diferença) */
+var CART_Q='', CART_DUP=false;
+function _cartNorm(s){ return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function cartBusca(c,q){ var hay=_cartNorm([c.descricao,c.loja,c.criado_por,c.empresa,c.cartao,c.categoria_label,fmtDM(c.data),String(c.valor==null?'':c.valor).replace('.',','),cartBRL(c.valor)].join(' ')); return _cartNorm(q).split(/\s+/).filter(Boolean).every(function(w){ return hay.indexOf(w)>=0; }); }
+function cartDupMap(){ var m={}, by={}; COMPRAS.forEach(function(c){ var k=Math.round((Number(c.valor)||0)*100); if(!k) return; (by[k]=by[k]||[]).push(c); });
+  Object.keys(by).forEach(function(k){ var a=by[k]; if(a.length<2) return; a.forEach(function(c){ a.forEach(function(d){ if(d.id===c.id) return; var t1=c.data?Date.parse(String(c.data).slice(0,10)):NaN, t2=d.data?Date.parse(String(d.data).slice(0,10)):NaN; if(isNaN(t1)||isNaN(t2)||Math.abs(t1-t2)<=3*864e5){ (m[c.id]=m[c.id]||[]).push(d); } }); }); });
+  return m; }
+function cartSubLinha(c){ var p=[]; if(c.loja) p.push('🏪 '+_escC(c.loja)); if(c.criado_por) p.push('por '+_escC(c.criado_por)); var d=(window.__cartDups||{})[c.id];
+  var h=p.length?('<span title="'+_escA((c.loja||'')+(c.criado_por?' · por '+c.criado_por:''))+'">'+p.join(' · ')+'</span>'):'';
+  if(d&&d.length){ var tip='Mesmo valor, data parecida: '+d.map(function(x){return fmtDM(x.data)+' '+(x.descricao||'')+(x.criado_por?' (por '+x.criado_por+')':'')+(x.conferido?' ✓ já lançada':'');}).join(' | ');
+    h+=(h?' ':'')+'<span title="'+_escA(tip)+'" onclick="cartBuscarDup('+c.id+')" style="cursor:pointer;background:#FBF0DD;color:#9a5b1a;border:1px solid #ECD9AE;border-radius:6px;padding:0 5px;font-weight:800">⚠ duplicada?</span>'; }
+  return h?('<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.66rem;color:var(--muted)">'+h+'</div>'):''; }
+function cartaoBuscar(v){ CART_Q=v||''; var el=document.getElementById('cartLista'); if(el) el.innerHTML=cartaoGrid(); }
+function cartBuscarDup(id){ var c=COMPRAS.find(function(x){return x.id===id;}); if(!c) return; CART_DUP=false; CART_Q=String(c.valor==null?'':c.valor).replace('.',','); cartaoRender(); }
+function cartaoToggleDup(){ CART_DUP=!CART_DUP; cartaoRender(); }
 var CART_EMPRESAS=['Lola CCMQ','Central','MAC'];
 var CART_CARTOES=['Débito Stone','Crédito Banrisul','Cartão Meliuz','Outro'];
 var _CMES=['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -2029,7 +2044,10 @@ function cartaoRender(){
   // filtros (recolhíveis — somem por padrão pra não parecer "campos duplicados" no celular)
   var _fAtivos=!!(CART_F.status||CART_F.empresa||CART_F.cartao||CART_F.mes||CART_F.de||CART_F.ate||CART_F.categoria);
   var _fAberto=window.__cartFiltAberto||_fAtivos;
-  h+='<button class="btn btn-ghost btn-sm" id="cartFiltBtn" onclick="cartaoToggleFiltros()" style="margin-bottom:10px"><i class="ph-duotone ph-magnifying-glass"></i> Filtros'+(_fAtivos?' <span style="color:var(--vinho);font-weight:800">•</span>':'')+'</button>';
+  var _nDup=Object.keys(cartDupMap()).length;
+  h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><div style="position:relative;flex:1;min-width:200px"><i class="ph-duotone ph-magnifying-glass" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted)"></i><input type="search" id="cartBusca" value="'+_escA(CART_Q)+'" oninput="cartaoBuscar(this.value)" placeholder="Buscar: gnocchi, mochila, Giulia, 577…" style="'+_hin('width:100%;box-sizing:border-box;padding-left:34px')+'"></div>'
+    +(_nDup?('<button class="btn btn-ghost btn-sm" onclick="cartaoToggleDup()" style="'+(CART_DUP?'background:#FBF0DD;border-color:#ECD9AE;color:#9a5b1a;':'')+'font-weight:800">⚠ Possíveis duplicadas ('+_nDup+')</button>'):'')+'</div>';
+  h+='<button class="btn btn-ghost btn-sm" id="cartFiltBtn" onclick="cartaoToggleFiltros()" style="margin-bottom:10px"><i class="ph-duotone ph-funnel"></i> Filtros'+(_fAtivos?' <span style="color:var(--vinho);font-weight:800">•</span>':'')+'</button>';
   h+='<div id="cartFiltrosBox" class="cart-filtros" style="'+(_fAberto?'':'display:none;')+'">'
     +'<div style="flex:1;min-width:112px"><label style="display:block;font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:3px">Status</label><select id="fStatus" onchange="cartaoFiltro()" style="'+_hin('width:100%;box-sizing:border-box')+'"><option value="">Todas</option><option value="pend"'+(CART_F.status==='pend'?' selected':'')+'>⏳ Não lançadas</option><option value="conf"'+(CART_F.status==='conf'?' selected':'')+'>✓ Lançadas</option></select></div>'
     +'<div style="flex:1;min-width:112px"><label style="display:block;font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:3px">Local</label><select id="fEmp" onchange="cartaoFiltro()" style="'+_hin('width:100%;box-sizing:border-box')+'"><option value="">Todos</option>'+CART_EMPRESAS.map(function(o){return '<option'+(CART_F.empresa===o?' selected':'')+'>'+o+'</option>';}).join('')+'</select></div>'
@@ -2052,6 +2070,8 @@ function cartaoFiltrar(){
     if(CART_F.de && (!c.data || String(c.data).slice(0,10) < CART_F.de)) return false;
     if(CART_F.ate && (!c.data || String(c.data).slice(0,10) > CART_F.ate)) return false;
     if(CART_F.categoria && c.categoria!==CART_F.categoria) return false;
+    if(CART_Q && !cartBusca(c,CART_Q)) return false;
+    if(CART_DUP && !(window.__cartDups||{})[c.id]) return false;
     return true;
   });
 }
@@ -2088,6 +2108,7 @@ function cartEstoqueCell(c){
   return '<td style="text-align:center"><button onclick="cartEntradaEstoque('+c.id+')" title="Ainda não deu entrada no estoque — toque para dar entrada" style="border:1px solid #ECD9AE;cursor:pointer;background:#FBF0DD;font-size:.9rem;width:26px;height:26px;line-height:1;border-radius:8px;padding:0">📦</button></td>';
 }
 function cartaoGrid(){
+  window.__cartDups=cartDupMap();
   var lst=cartaoFiltrar();
   var pend=lst.filter(function(c){return !c.conferido;}).length;
   var tot=lst.reduce(function(s,c){return s+(Number(c.valor)||0);},0);
@@ -2107,7 +2128,7 @@ function cartaoGrid(){
     h+='<tr style="'+(_cc?('box-shadow:inset 4px 0 0 '+_cc[1]+';'):'')+(c.conferido?'background:#F3F7F3;':'')+'">'
       +'<td class="g-chk"><input type="checkbox" id="gchk_'+c.id+'" '+(c.conferido?'checked':'')+' onchange="cartaoToggleConf('+c.id+',this.checked)" title="Marcar = lançar como despesa no Financeiro do local"></td>'
       +'<td style="white-space:nowrap;color:var(--muted);font-size:.74rem">'+fmtDM(c.data)+'</td>'
-      +'<td><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600" title="'+_escA(c.descricao||'')+'">'+_escC(c.descricao||'—')+'</div>'+(c.loja?('<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.66rem;color:var(--muted)" title="'+_escA(c.loja)+'">🏪 '+_escC(c.loja)+'</div>'):'')+'</td>'
+      +'<td><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600" title="'+_escA(c.descricao||'')+'">'+_escC(c.descricao||'—')+'</div>'+cartSubLinha(c)+'</td>'
       +'<td class="g-cat">'+cartCatCell(c)+'</td>'
       +cartLocalCell(c)
       +'<td>'+_cartSelCell(c.id,'cartao',CART_CARTOES,c.cartao)+'</td>'
@@ -2221,7 +2242,7 @@ function cartaoToggleFiltros(){
   window.__cartFiltAberto=!window.__cartFiltAberto;
   var box=document.getElementById('cartFiltrosBox'); if(box) box.style.display=window.__cartFiltAberto?'flex':'none';
 }
-function cartaoLimpar(){ CART_F={status:'',empresa:'',cartao:'',mes:'',de:'',ate:'',categoria:''}; cartaoRender(); }
+function cartaoLimpar(){ CART_F={status:'',empresa:'',cartao:'',mes:'',de:'',ate:'',categoria:''}; CART_Q=''; CART_DUP=false; cartaoRender(); }
 function _cartNum(s){s=String(s==null?'':s).trim();if(s==='')return null;if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isFinite(n)?n:null;}
 async function cartaoSalvar(){
   var g=function(id){var e=document.getElementById(id);return e?e.value:'';};
