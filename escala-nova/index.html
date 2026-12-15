@@ -876,7 +876,7 @@ function valorHtml(p,i,cur){
   let dica;
   if(p.tipo==='freela')dica='Pelo horário: '+fmtNum(h)+'h × '+fmtMoney(taxaHora(p))+' = <b>'+fmtMoney(h*taxaHora(p))+'</b>. Preencha para trocar por outro valor.';
   else dica='Preencha só se a pessoa estiver dobrando ou fazendo hora extra neste dia.';
-  return '<div class="card" style="margin-top:12px;padding:12px"><div style="font-weight:700;margin-bottom:6px">Valor desta jornada</div>'+
+  return '<div class="card" style="margin-top:12px;padding:12px"><div style="font-weight:700;margin-bottom:6px">Valor da diária</div>'+
     '<div class="fields"><div class="fld"><label>Valor (R$)</label><input type="number" inputmode="decimal" step="0.01" id="cv" value="'+(v==null?'':v)+'" placeholder="'+(pc.auto!=null?String(Math.round(pc.auto*100)/100):'sem valor')+'"></div>'+
     '<div class="fld"><label>Situação</label><select id="ct"><option value="">Normal</option><option value="dobra"'+(tag==='dobra'?' selected':'')+'>Dobra</option><option value="extra"'+(tag==='extra'?' selected':'')+'>Hora extra</option></select></div></div>'+
     '<div class="h" style="margin-top:6px">'+dica+'</div>'+
