@@ -887,7 +887,7 @@ function editFreelaSheet(pid){
   openSheet(sheetHead('Editar freela',p.nome||'')+
     '<div class="fld"><label>Nome</label><input type="text" id="en" value="'+esc(p.nome||'')+'"></div>'+
     '<div class="fields" style="margin-top:10px"><div class="fld"><label>Valor por hora (R$)</label><input type="number" inputmode="decimal" step="0.01" id="ev" value="'+(p.valorHora==null?'':p.valorHora)+'" placeholder="padrão: '+fmtMoney(p.lider?S.cfg.pagto.freelaLider:S.cfg.pagto.freelaHora)+'"></div>'+
-    '<label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="el"'+(p.lider?' checked':'')+'> <span>Freela líder ('+fmtMoney(S.cfg.pagto.freelaLider)+'/h)</span></label>'+
+    '<label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="el"'+(p.lider?' checked':'')+'> <span>Freela líder</span></label>'+
     '<div class="fld"><label>Função</label><input type="text" id="ef" value="'+esc(p.funcao||'')+'"></div>'+
     '<div class="fld"><label>Horário habitual (ex.: 8-17)</label><input type="text" id="eh" value="'+esc(habInput(p.hab))+'" placeholder="8-17"></div></div>'+
     '<button class="btn pri" style="width:100%;margin-top:12px" data-a="salvarfreela">Salvar</button>');
@@ -906,7 +906,7 @@ function freelaSheet(){
     '<div class="fields" style="margin-top:10px"><div class="fld"><label>Setor</label><input type="text" id="fs" list="setores" value="'+esc(def)+'"></div>'+
     '<div class="fld"><label>Função</label><input type="text" id="ff" value="Freela"></div>'+
     '<div class="fld"><label>Valor por hora (R$, opcional)</label><input type="number" inputmode="decimal" step="0.01" id="fv" placeholder="padrão: '+fmtMoney(S.cfg.pagto.freelaHora)+'"></div>'+
-    '<label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fl"> <span>Freela líder ('+fmtMoney(S.cfg.pagto.freelaLider)+'/h)</span></label>'+
+    '<label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fl"> <span>Freela líder</span></label>'+
     '<div class="fld"><label>Horário (ex.: 8-17)</label><input type="text" id="ft" placeholder="8-17"></div></div>'+
     '<label style="display:flex;gap:8px;align-items:center;margin:12px 0;font-size:13px"><input type="checkbox" id="fp" style="width:auto;min-height:0"> Já preencher todos os dias abertos desta semana</label>'+
     '<button class="btn pri" style="width:100%" data-a="addfreela">Adicionar freela</button>');
