@@ -79,7 +79,8 @@ tr.grp th{background:var(--surface2);text-align:left;font-size:11px;letter-spaci
 .cel{display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;min-width:84px;min-height:58px;border-radius:9px;border:1px solid transparent;padding:3px 2px;font-weight:700;font-size:13px;line-height:1.2}
 .cel .cn{font-weight:500;font-size:11.5px;opacity:.9;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 table.gn{min-width:760px}
-.gridwrap.gw{overflow:auto;max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px);overscroll-behavior:contain}
+.gridwrap.gw{overflow:auto;max-height:calc(100vh - var(--hdrH,130px) - 12px);max-height:calc(100dvh - var(--hdrH,130px) - 12px);overscroll-behavior:contain}
+@media(min-width:700px){.top{position:sticky;top:0;z-index:20;background:var(--bg)}.stk2{position:sticky;top:var(--topH,60px);z-index:19;background:var(--bg);padding-bottom:2px}}
 table.gn thead th{position:sticky;top:0;z-index:4;box-shadow:0 1px 0 var(--border)}
 .cel .pg{font-weight:600;font-size:10.5px;opacity:1}
 .cel.hv{box-shadow:inset 0 0 0 1.5px currentColor}
@@ -585,7 +586,16 @@ function doRender(){
   $('tb-gestao').classList.toggle('on',S.tab==='gestao');
   renderBanner();
   view.innerHTML=S.tab==='escala'?escalaHtml():S.tab==='intervalos'?intervalosHtml():gestaoHtml();
+  fixHdr();
 }
+function fixHdr(){
+  const r=document.documentElement.style,t=document.querySelector('.top'),k=document.querySelector('.stk2');
+  if(innerWidth<700){r.setProperty('--topH','0px');r.setProperty('--hdrH','130px');return;}
+  const th=t?t.offsetHeight:0;
+  r.setProperty('--topH',th+'px');
+  r.setProperty('--hdrH',(th+(k?k.offsetHeight:0))+'px');
+}
+addEventListener('resize',fixHdr);
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(pendingRender)render();},50);});
 
 function renderBanner(){
@@ -616,7 +626,7 @@ function escalaHtml(){
   const av=avaliar(sem,ps);
   const pronta=!!(S.status[sem]&&S.status[sem].pronta);
   const sets=setoresList();
-  let h='<div class="bar"><div class="week">'+
+  let h='<div class="stk2"><div class="bar"><div class="week">'+
     '<button class="iconbtn" data-a="prev" aria-label="Semana anterior">‹</button>'+
     '<div class="lbl">'+weekLabel(sem)+'</div>'+
     '<button class="iconbtn" data-a="next" aria-label="Próxima semana">›</button></div>'+
@@ -635,7 +645,7 @@ function escalaHtml(){
     '<div class="seg"><button class="'+(S.ui.view==='grade'?'on':'')+'" data-a="view" data-k="grade">Grade</button><button class="'+(S.ui.view==='hora'?'on':'')+'" data-a="view" data-k="hora">Por hora</button></div>'+
     '<button class="btn sm" data-a="padrao">Preencher horário habitual</button><button class="btn sm" data-a="copiar">Copiar semana anterior</button>'+
     '<button class="btn sm" data-a="freela">+ Freela</button><button class="btn sm" data-a="equipe">Equipe</button>'+
-    '<button class="btn sm'+(pronta?' pri':'')+'" data-a="pronta">'+(pronta?'✓ Escala pronta':'Marcar como pronta')+'</button></div>';
+    '<button class="btn sm'+(pronta?' pri':'')+'" data-a="pronta">'+(pronta?'✓ Escala pronta':'Marcar como pronta')+'</button></div></div>';
   if(!ps.length&&S.loaded.equipe)return h+'<div class="card empty">Nenhuma pessoa cadastrada ainda. Toque em <b>Equipe</b> para adicionar.</div>';
   h+=S.ui.view==='grade'?gradeHtml(sem,ps,dates,av):horaHtml(sem,ps,dates);
   if(av.issues.length){
