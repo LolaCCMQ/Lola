@@ -359,7 +359,7 @@ function isOpen(date){
   if(e&&typeof e.fechado==='boolean')return !e.fechado;
   return S.cfg.abertos.indexOf(dow(date))>=0;
 }
-const ORD_SETOR=['Cozinha','Bar','Salão','Gerência','Limpeza'];
+const ORD_SETOR=['Cozinha','Bar','Salão','Recepção','Gerência','Limpeza'];
 function ordSetor(n){const i=ORD_SETOR.indexOf(n);return i>=0?i:50;}
 function entradaTipica(id){
   if(!S.week)return 99999;
@@ -382,7 +382,8 @@ function noSem(p,sem){
   return false;
 }
 function pessoasSem(sem){return pessoasAll().filter(p=>noSem(p,sem)).map(p=>Object.assign(p,{setor:p.setor||'Equipe'}));}
-function setoresList(){const s=[];pessoasAll().forEach(p=>{if(s.indexOf(p.setor||'Equipe')<0)s.push(p.setor||'Equipe');});return s;}
+function setoresList(){const s=[];pessoasAll().forEach(p=>{if(s.indexOf(p.setor||'Equipe')<0)s.push(p.setor||'Equipe');});if(s.indexOf('Recepção')<0)s.push('Recepção');return s.sort((a,b)=>ordSetor(a)-ordSetor(b));}
+function setoresOpts(){const s=ORD_SETOR.slice();setoresList().forEach(x=>{if(s.indexOf(x)<0)s.push(x);});return s;}
 function visiveis(){
   const all=pessoasSem(S.week);
   return S.ui.setor==='*'?all:all.filter(p=>p.setor===S.ui.setor);
@@ -913,7 +914,7 @@ function pessoaSheet(pid){
 function freelaSheet(){
   const sets=setoresList(),def=S.ui.setor!=='*'?S.ui.setor:(sets[0]||'');
   openSheet(sheetHead('Adicionar freela','Aparece só nas semanas em que tiver turno. Esta semana: '+weekLabel(S.week)+'.')+
-    '<datalist id="setores">'+sets.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
+    '<datalist id="setores">'+setoresOpts().map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
     '<div class="fld"><label>Nome</label><input type="text" id="fn" placeholder="Nome do freela"></div>'+
     '<div class="fields" style="margin-top:10px"><div class="fld"><label>Setor</label><input type="text" id="fs" list="setores" value="'+esc(def)+'"></div>'+
     '<div class="fld"><label>Função</label><input type="text" id="ff" value="Freela"></div>'+
@@ -930,7 +931,7 @@ function diaSheet(i){
       :'<button class="btn pri" style="width:100%" data-a="abrirdia">Abrir este dia</button>'));
 }
 function equipeSheet(){
-  const dl='<datalist id="setores">'+setoresList().map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist>';
+  const dl='<datalist id="setores">'+setoresOpts().map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist>';
   const rows=pessoasAll().map(p=>'<div class="eq-row" data-pid="'+esc(p.id)+'"><input type="text" data-eq="nome" value="'+esc(p.nome)+'" aria-label="Nome">'+
     '<input type="text" data-eq="funcao" value="'+esc(p.funcao)+'" placeholder="Função" aria-label="Função"><input type="text" list="setores" data-eq="setor" value="'+esc(p.setor)+'" placeholder="Setor" aria-label="Setor">'+
     '<input type="text" data-eq="hab" value="'+esc(habInput(p.hab))+'" placeholder="8-17" aria-label="Horário habitual">'+
