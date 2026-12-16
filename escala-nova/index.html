@@ -79,6 +79,8 @@ tr.grp th{background:var(--surface2);text-align:left;font-size:11px;letter-spaci
 .cel{display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;min-width:84px;min-height:58px;border-radius:9px;border:1px solid transparent;padding:3px 2px;font-weight:700;font-size:13px;line-height:1.2}
 .cel .cn{font-weight:500;font-size:11.5px;opacity:.9;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 table.gn{min-width:760px}
+.gridwrap.gw{overflow:auto;max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px);overscroll-behavior:contain}
+table.gn thead th{position:sticky;top:0;z-index:4;box-shadow:0 1px 0 var(--border)}
 .cel .pg{font-weight:600;font-size:10.5px;opacity:1}
 .cel.hv{box-shadow:inset 0 0 0 1.5px currentColor}
 td.tot small.tn{display:block;font-weight:500;font-size:11px;color:var(--muted)}
@@ -669,7 +671,7 @@ function celHtml(pid,i,code,pp){
 }
 
 function gradeHtml(sem,ps,dates,av){
-  let h='<div class="gridwrap"><table class="g gn"><thead><tr>';
+  let h='<div class="gridwrap gw"><table class="g gn"><thead><tr>';
   dates.forEach((dt,i)=>{
     const op=isOpen(dt),e=S.exc[dt];
     h+='<th class="'+(op?'':'cl')+'"><button data-a="dia" data-d="'+i+'">'+DIAS[i]+'<span class="dn">'+parse(dt).getDate()+'</span>'+
