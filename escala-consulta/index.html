@@ -297,7 +297,7 @@ function pessoas(){
      if(p.tipo==='freela'){for(var i=0;i<7;i++){if(parseCode(cell(p.id,i)))return true;}return false;}
      return true;})
    .map(function(p){var cnt={},best=99999,bn=0;for(var i=0;i<7;i++){var m=/^[DINT]:(\d+)-/.exec(cell(p.id,i)||'');if(m){var t=+m[1];cnt[t]=(cnt[t]||0)+1;if(cnt[t]>bn||(cnt[t]===bn&&t<best)){bn=cnt[t];best=t;}}}p._e=best;return p;})
-   .sort(function(a,b){var O=['Cozinha','Bar','Salão','Gerência','Limpeza'],oa=O.indexOf(a.setor),ob=O.indexOf(b.setor);oa=oa<0?50:oa;ob=ob<0?50:ob;return (oa-ob)||String(a.setor).localeCompare(String(b.setor))||(a._e-b._e)||((a.ordem==null?999:a.ordem)-(b.ordem==null?999:b.ordem))||String(a.nome).localeCompare(String(b.nome));});
+   .sort(function(a,b){var O=['Cozinha','Bar','Salão','Gerência','Limpeza'],oa=O.indexOf(a.setor),ob=O.indexOf(b.setor);oa=oa<0?50:oa;ob=ob<0?50:ob;return (oa-ob)||String(a.setor).localeCompare(String(b.setor))||((a.tipo==='freela'?1:0)-(b.tipo==='freela'?1:0))||(a._e-b._e)||((a.ordem==null?999:a.ordem)-(b.ordem==null?999:b.ordem))||String(a.nome).localeCompare(String(b.nome));});
 }
 function draw(){
   var w=S.week,dates=[0,1,2,3,4,5,6].map(function(i){return addDays(w,i);});

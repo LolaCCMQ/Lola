@@ -373,7 +373,7 @@ function entradaTipica(id){
 function pessoasAll(){
   const lst=Object.keys(S.equipe).map(id=>Object.assign({id:id},S.equipe[id])).filter(p=>p.ativo!==false);
   lst.forEach(p=>{p._e=entradaTipica(p.id);});
-  return lst.sort((a,b)=>ordSetor(a.setor)-ordSetor(b.setor)||String(a.setor).localeCompare(String(b.setor))||(a._e-b._e)||((a.ordem==null?999:a.ordem)-(b.ordem==null?999:b.ordem))||String(a.nome).localeCompare(String(b.nome)));
+  return lst.sort((a,b)=>ordSetor(a.setor)-ordSetor(b.setor)||String(a.setor).localeCompare(String(b.setor))||((a.tipo==='freela'?1:0)-(b.tipo==='freela'?1:0))||(a._e-b._e)||((a.ordem==null?999:a.ordem)-(b.ordem==null?999:b.ordem))||String(a.nome).localeCompare(String(b.nome)));
 }
 function noSem(p,sem){
   if(p.tipo!=='freela')return true;
