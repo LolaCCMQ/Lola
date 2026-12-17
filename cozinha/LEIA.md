@@ -38,3 +38,10 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
   `index.html` (`openEstoque`), `central/index.html` (`_EST_URL`) e `eventos/index.html`
   (que ainda mandava pro `lolaccmq.github.io/LolaEstoque/`).
   Com isso o **Nível 2 fechou**: 9 apps com pasta própria.
+- **17/12/2026** — Aba **Fornecedores** refeita e ligada às notas do Financeiro pelo **CNPJ**.
+  Em TESTE: `cozinha/index-fornecedores-teste.html` (oficial `index.html` não mudou).
+  Precisa do SQL `01-fornecedores-cnpj.sql` rodado no Supabase (tabela `lola_fornecedor_cnpj`
+  + rpcs `fornecedores_resumo`, `fornecedores_pendentes`, `fornecedor_itens`,
+  `insumo_precos_fornecedores`, `fornecedor_mesclar`). Ficha: Produtos · Compras · Preços · Pedido.
+  Usa o mesmo de-para `lola_nota_insumo_map` do Compras/CMV. Compras no cartão (`compras_cartao`)
+  ainda não entram. Ao aprovar: copiar o bloco FORNECEDORES do teste pro `index.html`.
