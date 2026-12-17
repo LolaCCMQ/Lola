@@ -786,7 +786,20 @@ async function excluirAtual(){
   }catch(e){toast('Erro ao excluir');}
 }
 
-load();
+/* Abre a ficha de um item direto pelo link: /inventario/?item=<id> (id do lola_inv_itens) */
+function abrirPorLink(){
+  try{
+    var id=parseInt(new URLSearchParams(location.search).get('item'),10);
+    if(!id)return;
+    var r=getRow(id);
+    if(!r){toast('Item '+id+' não está no Inventário.');return;}
+    if(r.rastreio==='individual'){_fichaKey='eq:'+id;abrirFichaEquip(id);return;}
+    if(r.ativo===false){toast('Esse item foi desativado.');return;}
+    var k=grupoKeyDe(r);_fichaKey='g:'+k;abrirFichaGrupo(k);
+  }catch(e){}
+}
+
+load().then(abrirPorLink);
 </script>
 </body>
 </html>

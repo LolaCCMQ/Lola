@@ -22,3 +22,4 @@ Utensílios" em 04/07/2026 (o repo `LolaLoucas` ficou como backup, dados já mig
 
 ## Onde paramos
 - 14/08/2026 — movido de `/inventario.html` para `/inventario/index.html`. Nada mudou por dentro.
+- 17/12/2026 — link direto pra ficha: `/inventario/?item=<id>` (id do `lola_inv_itens`) abre o app já com a ficha do item. Usado na planilha "Inventário Lola — Contagens e cruzamentos" do Drive. Nenhuma quantidade foi alterada.
