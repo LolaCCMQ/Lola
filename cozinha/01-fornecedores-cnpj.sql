@@ -86,7 +86,8 @@ create or replace function public.fornecedor_itens(p_fornecedor uuid,
                                                     p_ate date default current_date)
 returns table(chave text, unit text, numero text, data_emissao date, valor_nota numeric,
               item_desc text, qtd numeric, unidade text, vunit numeric, vtotal numeric,
-              insumo_id uuid, insumo_nome text, insumo_un text, fator numeric)
+              insumo_id uuid, insumo_nome text, insumo_un text, fator numeric,
+              desc_norm text, ignorar boolean)
 language sql stable security definer set search_path to 'public' as $$
   select fn.chave, fn.unit, fn.numero, fn.data_emissao, fn.valor_total,
          it->>'desc',
@@ -97,7 +98,9 @@ language sql stable security definer set search_path to 'public' as $$
          case when coalesce(m.ignorar,false) then null else ins.id end,
          case when coalesce(m.ignorar,false) then null else ins.nome end,
          case when coalesce(m.ignorar,false) then null else ins.unidade_custo end,
-         coalesce(m.fator,1)
+         coalesce(m.fator,1),
+         lola_desc_norm(it->>'desc'),
+         coalesce(m.ignorar,false)
   from lola_fornecedor_cnpj v
   join financeiro_notas fn on lola_cnpj_norm(fn.cnpj) = v.cnpj
   cross join lateral jsonb_array_elements(coalesce(fn.itens,'[]'::jsonb)) with ordinality as x(it, n)

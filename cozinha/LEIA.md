@@ -45,3 +45,11 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
   `insumo_precos_fornecedores`, `fornecedor_mesclar`). Ficha: Produtos · Compras · Preços · Pedido.
   Usa o mesmo de-para `lola_nota_insumo_map` do Compras/CMV. Compras no cartão (`compras_cartao`)
   ainda não entram. Ao aprovar: copiar o bloco FORNECEDORES do teste pro `index.html`.
+- **18/12/2026** — Regra **nome na nota → insumo** visível nos dois sentidos (ainda em TESTE):
+  1 produto = 1 insumo; cada descrição de nota é ligada UMA vez em `lola_nota_insumo_map`
+  (insumo + fator) e depois é reconhecida sozinha em todo o portal. Aba Fornecedores sinaliza
+  "⚠ sem insumo" (rpc `produtos_sem_insumo`) e liga direto ("Ligar a insumo" / "não é insumo").
+  Ficha do insumo (`abrirFichaInsumo`, abre do Estoque e das Fichas Técnicas) ganhou
+  "Fornecedores e preços", "Histórico de compras" e "Como aparece nas notas" (rpc `insumo_compras`).
+  SQL: rodar `01-fornecedores-cnpj.sql` e depois `02-insumos-fornecedores.sql`.
+  Pendente: a ficha do insumo da Central (`central/index.html`, cópia própria de abrirFichaInsumo).

@@ -521,7 +521,7 @@ async function _pagAll(get,hasOrder){ const PG=1000;
   try{ for(let off=0;;off+=PG){ const pg=await get(PG,off,ord); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
   catch(e){ if(!ord) throw e; out=first.slice(); for(let off=PG;;off+=PG){ const pg=await get(PG,off,''); out=out.concat(pg||[]); if(!pg||pg.length<PG) break; } }
   return out; }
-const _RPC_LEITURA=['rpc/ccmq_notas_estoque','rpc/fornecedores_resumo','rpc/fornecedores_pendentes','rpc/fornecedor_itens','rpc/insumo_precos_fornecedores'];
+const _RPC_LEITURA=['rpc/ccmq_notas_estoque','rpc/fornecedores_resumo','rpc/fornecedores_pendentes','rpc/fornecedor_itens','rpc/insumo_precos_fornecedores','rpc/insumo_compras','rpc/produtos_sem_insumo'];
 async function db(table,method,body,qs){
   method=method||'GET';qs=qs||'';
   if(!/[?&](limit|offset)=/.test(qs)){
@@ -4941,7 +4941,9 @@ async function _foCarregar(){
     db('lola_fornecedor_cnpj','GET',null,'?select=*&order=cnpj.asc').catch(()=>null)
   ]);
   _fornecedores=forn||[];
+  FO._carregado=true; _foInsCache=null;
   FO.semSql=(vinc===null);
+  FO.sem=null;
   FO.vinc=vinc||[];
   FO.resumo={}; FO.pend=[];
   if(FO.semSql) return;
@@ -4951,6 +4953,8 @@ async function _foCarregar(){
   ]);
   (res||[]).forEach(r=>{FO.resumo[r.fornecedor_id]=r;});
   FO.pend=pend||[];
+  /* produtos das notas sem insumo (precisa do 02-insumos-fornecedores.sql) */
+  try{ FO.sem=await db('rpc/produtos_sem_insumo','POST',{p_desde:_foDesde(),p_unit:FO.unit})||[]; }catch(_){ FO.sem=null; }
 }
 
 async function pgFornecedores(c){
@@ -4991,6 +4995,14 @@ async function pgFornecedores(c){
       const b=div(null,null,{style:'background:#fff;border:1.5px solid #E8C77A;border-radius:12px;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'});
       b.innerHTML='<div style="font-size:12.5px;color:var(--tx)"><b>'+FO.pend.length+' CNPJ'+(FO.pend.length>1?'s':'')+' das notas sem fornecedor</b><div style="font-size:11.5px;color:var(--ts);margin-top:2px">'+R(tot)+' em compras que ainda não aparecem em nenhuma ficha</div></div>';
       b.appendChild(btn('btn bp bsm','Ligar CNPJs',()=>_foModalPendentes(()=>pgFornecedores(c))));
+      av.appendChild(b);
+    }
+    if(FO.sem&&FO.sem.length){
+      const tot=FO.sem.reduce((s,p)=>s+(+p.total||0),0);
+      const nDesc=new Set(FO.sem.map(x=>x.desc_norm)).size;
+      const b=div(null,null,{style:'background:#fff;border:1.5px solid #E8C77A;border-radius:12px;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'});
+      b.innerHTML='<div style="font-size:12.5px;color:var(--tx)"><b>⚠ '+nDesc+' produto'+(nDesc>1?'s':'')+' das notas sem insumo</b><div style="font-size:11.5px;color:var(--ts);margin-top:2px">'+R(tot)+' em compras que não entram no histórico de preço nem no estoque por insumo. Ligue uma vez e as próximas notas já vêm reconhecidas.</div></div>';
+      b.appendChild(btn('btn bp bsm','Ligar produtos',()=>_foModalSemInsumo(FO.sem,()=>pgFornecedores(c))));
       av.appendChild(b);
     }
     const dups=_foDuplicados();
@@ -5047,6 +5059,7 @@ function _foDesenhar(w){
       +(cats?'<div style="font-size:11px;color:var(--ts);margin-top:2px">'+_foE(cats)+'</div>':'')
       +'<div style="font-size:11px;color:var(--ts);margin-top:3px">'
       +(cnpjs.length?(cnpjs.length===1?'CNPJ '+_foCnpjFmt(cnpjs[0].cnpj):cnpjs.length+' CNPJs'):(FO.semSql?'':'<span style="color:#9A6B1E">sem CNPJ ligado</span>'))
+      +(function(){ const n=FO.sem?new Set(FO.sem.filter(x=>x.fornecedor_id===forn.id).map(x=>x.desc_norm)).size:0; return n?' · <span style="color:#9A6B1E;font-weight:800">⚠ '+n+' sem insumo</span>':''; })()
       +'</div></div>';
     if(r&&+r.n_notas>0){
       h+='<div style="text-align:right;flex-shrink:0"><div style="font-size:16px;font-weight:800;color:var(--v);font-variant-numeric:tabular-nums">'+R(r.total)+'</div>'
@@ -5139,6 +5152,11 @@ function _foModalMesclar(grupo,onDone){
 
 /* ── FICHA DO FORNECEDOR ─────────────────────────────────────────────── */
 async function _foFicha(forn){
+  if(!FO._carregado){
+    try{ FO.vinc=await db('lola_fornecedor_cnpj','GET',null,'?select=*&order=cnpj.asc')||[]; FO.semSql=false; }
+    catch(_){ FO.vinc=[]; FO.semSql=true; }
+    try{ if(!_fornecedores.length) _fornecedores=await db('lola_fornecedores','GET',null,'?ativo=eq.true&order=nome.asc')||[]; }catch(_){}
+  }
   const ov=div('ov'); const mo=div('mo moxl'); mo.addEventListener('click',e=>e.stopPropagation());
   ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
   mo.appendChild(div('mh',[el('h3',null,'🏪 '+forn.nome),btn('xb','✕',()=>ov.remove())]));
@@ -5192,7 +5210,7 @@ async function _foFicha(forn){
   const listaNotas=Object.values(notas).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   const totNotas=listaNotas.reduce((s,n)=>s+n.valor,0);
   const prods=_foAgrupaProdutos(itens);
-  const semInsumo=prods.filter(p=>!p.insumo_id);
+  const semInsumo=prods.filter(p=>!p.insumo_id&&!p.ignorar);
   const kp=div(null,null,{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px'});
   const K=(t,v)=>'<div style="background:#fff;border:1px solid var(--rb);border-radius:12px;padding:9px 12px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ts);font-weight:700">'+t+'</div><div style="font-size:17px;font-weight:800;font-variant-numeric:tabular-nums">'+v+'</div></div>';
   kp.innerHTML=K('Comprado ('+FO.meses+' meses'+(FO.unit?' · '+FO_UN[FO.unit]:'')+')',R(totNotas))+K('Notas',listaNotas.length)+K('Produtos',prods.length)+K('Última compra',listaNotas[0]?DBR(listaNotas[0].data):'—');
@@ -5213,7 +5231,7 @@ async function _foFicha(forn){
     if(FO.semSql){ area.appendChild(em('🔌','Esta aba aparece depois que o SQL de fornecedores for rodado no Supabase.')); return; }
     if(!cnpjs.length){ area.appendChild(em('🔗','Ligue pelo menos um CNPJ a este fornecedor (botão "+ CNPJ" acima ou "Ligar CNPJs" na lista) para ver as compras.')); return; }
     if(!itens.length){ area.appendChild(em('📭','Nenhuma compra deste fornecedor no período'+(FO.unit?' em '+FO_UN[FO.unit]:'')+'.')); return; }
-    if(aba==='produtos') _foProdutos(area,prods,semInsumo);
+    if(aba==='produtos') _foProdutos(area,prods,semInsumo,()=>{ov.remove();_foFicha(forn);});
     else if(aba==='compras') _foCompras(area,listaNotas);
     else _foPrecos(area,prods,forn);
   }
@@ -5227,7 +5245,7 @@ function _foAgrupaProdutos(itens){
   const g={};
   itens.forEach(i=>{
     const k=i.insumo_id?('i'+i.insumo_id):('d'+_foNorm(i.item_desc));
-    const p=g[k]||(g[k]={insumo_id:i.insumo_id||null,nome:i.insumo_nome||i.item_desc,un:i.insumo_id?(i.insumo_un||'un'):(i.unidade||'un'),descs:{},compras:[],qtd:0,valor:0});
+    const p=g[k]||(g[k]={insumo_id:i.insumo_id||null,nome:i.insumo_nome||i.item_desc,un:i.insumo_id?(i.insumo_un||'un'):(i.unidade||'un'),descs:{},compras:[],qtd:0,valor:0,desc_norm:i.desc_norm||_foNorm(i.item_desc),item_desc:i.item_desc,unidade:i.unidade,ignorar:!i.insumo_id&&!!i.ignorar});
     const q=(+i.qtd||0)*(i.insumo_id?(+i.fator||1):1), v=+i.vtotal||0;
     p.qtd+=q; p.valor+=v; p.descs[i.item_desc]=1;
     p.compras.push({data:i.data_emissao,unit:i.unit,numero:i.numero,q:q,v:v,pu:q>0?v/q:null,desc:i.item_desc});
@@ -5248,15 +5266,17 @@ function _foAgrupaProdutos(itens){
 function _foVarHtml(v){ if(v==null) return '<span style="opacity:.4">—</span>'; const p=(v*100); const c=p>2?'#B5302E':(p<-2?'#2C7A4B':'var(--ts)'); return '<b style="color:'+c+'">'+(p>0?'+':'')+p.toFixed(1).replace('.',',')+'%</b>'; }
 function _foPU(v,un){ return v==null?'—':(R(v).replace('R$ ','R$ ')+'<span style="opacity:.6;font-size:10px">/'+_foE(un)+'</span>'); }
 
-function _foProdutos(area,prods,semInsumo){
+function _foProdutos(area,prods,semInsumo,recarrega){
   const th='padding:7px 9px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--ts)';
   const td='padding:7px 9px;border-top:1px solid var(--rf);font-size:12.5px;vertical-align:top';
   let h='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr>'
     +'<th style="'+th+'">Produto</th><th style="'+th+';text-align:right">Qtd</th><th style="'+th+';text-align:right">Total</th>'
     +'<th style="'+th+';text-align:right">Último preço</th><th style="'+th+';text-align:right">Médio</th><th style="'+th+';text-align:right">Variação</th><th style="'+th+'">Última</th></tr></thead><tbody>';
   prods.forEach((p,ix)=>{
-    h+='<tr data-ix="'+ix+'" style="cursor:pointer"><td style="'+td+'"><b>'+_foE(p.nome)+'</b>'
-      +(p.insumo_id?'':' <span style="font-size:10px;color:#9A6B1E;font-weight:700">sem insumo</span>')
+    h+='<tr data-ix="'+ix+'" style="cursor:pointer'+(!p.insumo_id&&!p.ignorar?';background:#FFFAF0':'')+(p.ignorar?';opacity:.55':'')+'"><td style="'+td+'">'
+      +(p.insumo_id?'<a href="#" data-ins="'+ix+'" title="Abrir a ficha do insumo" style="color:var(--tx);font-weight:800;text-decoration:underline dotted">'+_foE(p.nome)+'</a>':'<b>'+_foE(p.nome)+'</b>')
+      +(p.ignorar?' <span style="font-size:10px;color:var(--ts);font-weight:700">não é insumo</span>':'')
+      +(!p.insumo_id&&!p.ignorar?' <span style="font-size:10px;color:#9A6B1E;font-weight:800">⚠ sem insumo</span> <button type="button" data-lig="'+ix+'" class="btn bp bxs">Ligar a insumo</button>':'')
       +'<div style="font-size:10.5px;color:var(--ts)">'+p.compras.length+' compra'+(p.compras.length>1?'s':'')+'</div></td>'
       +'<td style="'+td+';text-align:right;white-space:nowrap">'+N(p.qtd,p.qtd%1===0?0:2)+' '+_foE(p.un)+'</td>'
       +'<td style="'+td+';text-align:right;white-space:nowrap">'+R(p.valor)+'</td>'
@@ -5266,8 +5286,10 @@ function _foProdutos(area,prods,semInsumo){
       +'<td style="'+td+';white-space:nowrap">'+DBR(p.ultData)+'</td></tr>';
   });
   h+='</tbody></table></div>';
-  if(semInsumo.length) h+='<div style="font-size:11.5px;color:#7a5410;background:#FBF0DD;border-radius:9px;padding:8px 11px;margin-top:10px">'+semInsumo.length+' produto'+(semInsumo.length>1?'s':'')+' "sem insumo": a descrição da nota ainda não foi ligada a um insumo do cadastro. Ligue em <b>Entrada de Notas</b> (ou no Compras/CMV) e o preço passa a ser comparável por kg/un.</div>';
+  if(semInsumo.length) h+='<div style="font-size:11.5px;color:#7a5410;background:#FBF0DD;border-radius:9px;padding:8px 11px;margin-top:10px">'+semInsumo.length+' produto'+(semInsumo.length>1?'s':'')+' <b>sem insumo</b>: o nome que vem na nota ainda não foi ligado a um insumo do estoque. Use <b>Ligar a insumo</b> — vale pra sempre, para as notas antigas e as próximas, aqui, na Entrada de Notas e no Compras/CMV.</div>';
   area.innerHTML=h;
+  area.querySelectorAll('a[data-ins]').forEach(a=>a.addEventListener('click',ev=>{ ev.preventDefault(); ev.stopPropagation(); const p=prods[+a.dataset.ins]; if(typeof abrirFichaInsumo==='function') abrirFichaInsumo(p.insumo_id,p.nome); }));
+  area.querySelectorAll('button[data-lig]').forEach(b=>b.addEventListener('click',ev=>{ ev.stopPropagation(); const p=prods[+b.dataset.lig]; _foLigar({desc_norm:p.desc_norm,item_desc:p.item_desc,unidade:p.unidade},recarrega); }));
   area.querySelectorAll('tr[data-ix]').forEach(tr=>tr.addEventListener('click',()=>{
     const p=prods[+tr.dataset.ix];
     if(tr._det&&tr._det.parentNode){tr._det.remove();tr._det=null;return;}
@@ -5443,6 +5465,171 @@ function modalFornecedor(item, onSave){
       }
     } else await db('lola_fornecedores','POST',p);
     onSave&&onSave();
+  });
+}
+
+/* ══ NOME NA NOTA → INSUMO (17/12/2026 — Mahara) ═══════════════════════════
+   REGRA: 1 produto = 1 insumo. Cada nome que vem na nota (do jeito que cada
+   fornecedor escreve) é ligado UMA vez a um insumo + fator (quanto 1 unidade da
+   nota vale na unidade do insumo). Grava em lola_nota_insumo_map — a MESMA tabela
+   da Entrada de Notas, do Compras/CMV e da Central —, então depois de ligado
+   toda nota com esse nome é reconhecida sozinha, em qualquer lugar do portal.  */
+let _foInsCache=null;
+async function _foInsumos(){
+  if(_foInsCache) return _foInsCache;
+  _foInsCache=await db('lola_insumos','GET',null,'?ativo=eq.true&select=id,nome,categoria,unidade_custo,unidade_compra&order=nome.asc')||[];
+  return _foInsCache;
+}
+function _foSugInsumos(desc,lista,k){
+  const dt=_foToks(desc); if(!dt.length) return [];
+  const sc=[];
+  lista.forEach(i=>{ const it=_foToks(i.nome); if(!it.length) return; let hit=0; it.forEach(t=>{ if(dt.some(x=>x===t||(t.length>=4&&(x.startsWith(t)||t.startsWith(x))))) hit++; }); if(hit) sc.push({i:i,n:hit,c:hit/it.length}); });
+  sc.sort((a,b)=>b.n-a.n||b.c-a.c||a.i.nome.localeCompare(b.i.nome,'pt'));
+  return sc.slice(0,k||5).map(x=>x.i);
+}
+async function _foMapUpsert(row){
+  const H={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'};
+  const r=await fetch(SB+'/rest/v1/lola_nota_insumo_map?on_conflict=desc_norm',{method:'POST',headers:H,body:JSON.stringify(Object.assign({origem:'fornecedores',criado_por:(typeof ME!=='undefined'&&ME)||null,updated_at:new Date().toISOString()},row))});
+  if(!r.ok) throw new Error('Erro '+r.status+': '+(await r.text()).slice(0,120));
+}
+/* p = {desc_norm, item_desc, unidade} */
+async function _foLigar(p,onDone){
+  let lista=[];
+  try{ lista=await _foInsumos(); }catch(e){ alert('Não consegui carregar os insumos: '+e.message); return; }
+  const byNome={}; lista.forEach(i=>byNome[_foNorm(i.nome)]=i);
+  let escolhido=null;
+  const info=div(null,null,{style:'background:var(--rf);border-radius:10px;padding:9px 12px;font-size:12px;margin-bottom:10px',html:'Como vem na nota: <b>"'+_foE(p.item_desc)+'"</b>'+(p.unidade?' · vendido em <b>'+_foE(p.unidade)+'</b>':'')});
+  const chips=div(null,null,{style:'display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px'});
+  const dlId='fo-dl-'+Date.now();
+  const dl=el('datalist',null,null,{id:dlId}); lista.forEach(i=>dl.appendChild(el('option',null,null,{value:i.nome})));
+  const inp=el('input','fi',null,{list:dlId,placeholder:'Digite para buscar o insumo do estoque…',autocomplete:'off'});
+  const fatLbl=el('span',null,'');
+  const fat=el('input','fi',null,{type:'number',step:'any',min:'0',value:'1',style:'width:110px'});
+  const fatBox=div(null,[el('span',null,'1 '+(p.unidade||'unidade da nota')+' ='),fat,fatLbl],{style:'display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px'});
+  const ajuda=div(null,null,{style:'font-size:11px;color:var(--ts);margin-top:4px',html:'Ex.: nota em <b>CX</b> com 12 garrafas e insumo em <b>un</b> → 12. Nota em <b>UN</b> de 500 g e insumo em <b>kg</b> → 0,5.'});
+  function escolhe(i){ escolhido=i; inp.value=i?i.nome:inp.value; fatLbl.innerHTML=i?('<b>'+_foE(i.unidade_custo||'un')+'</b> de '+_foE(i.nome)):''; Array.prototype.forEach.call(chips.children,c=>{const on=i&&c.dataset.id===i.id; c.style.background=on?'var(--v)':'#fff'; c.style.color=on?'#fff':'var(--ts)';}); }
+  _foSugInsumos(p.item_desc,lista,5).forEach(i=>{ const c=el('button',null,i.nome+' ('+(i.unidade_custo||'un')+')',{type:'button',style:'padding:5px 11px;border-radius:50px;border:1.5px solid var(--rb);background:#fff;color:var(--ts);font-size:11.5px;font-weight:700;cursor:pointer'}); c.dataset.id=i.id; c.onclick=()=>escolhe(i); chips.appendChild(c); });
+  inp.addEventListener('input',()=>{ const i=byNome[_foNorm(inp.value)]; escolhe(i||null); });
+  const naoIns=el('label',null,null,{style:'display:flex;gap:7px;align-items:center;font-size:12px;margin-top:12px;color:var(--ts);cursor:pointer'});
+  const cbN=el('input',null,null,{type:'checkbox'}); naoIns.appendChild(cbN); naoIns.appendChild(el('span',null,'Não é insumo (frete, taxa, embalagem de transporte…) — não perguntar de novo'));
+  mkModal('Ligar a um insumo',[info,
+    chips.children.length?div(null,null,{style:'font-size:10.5px;font-weight:800;text-transform:uppercase;color:var(--ts)',html:'Sugestões'}):div(null),
+    chips, fgrp('Insumo do estoque',inp), dl, fgrp('Conversão',fatBox), ajuda, naoIns],async()=>{
+    if(cbN.checked){ await _foMapUpsert({desc_norm:p.desc_norm,desc_orig:p.item_desc,insumo_id:null,fator:null,ignorar:true}); onDone&&onDone(); return; }
+    if(!escolhido) throw new Error('Escolha um insumo da lista (ou marque "não é insumo"). Para um insumo novo, cadastre antes no Estoque — 1 produto = 1 insumo, mesmo com vários fornecedores.');
+    const f=parseFloat(String(fat.value).replace(',','.'));
+    if(!(f>0)) throw new Error('A conversão precisa ser maior que zero.');
+    await _foMapUpsert({desc_norm:p.desc_norm,desc_orig:p.item_desc,insumo_id:escolhido.id,fator:f,ignorar:false});
+    onDone&&onDone();
+  });
+}
+
+/* lista geral dos produtos sem insumo, agrupada por fornecedor */
+function _foModalSemInsumo(rows,onDone){
+  const ov=div('ov'); const mo=div('mo moxl'); mo.addEventListener('click',e=>e.stopPropagation());
+  const fecha=()=>{ov.remove();onDone&&onDone();};
+  ov.addEventListener('click',e=>{if(e.target===ov)fecha();});
+  mo.appendChild(div('mh',[el('h3',null,'Produtos das notas sem insumo'),btn('xb','✕',fecha)]));
+  const mb=div('mb'); mo.appendChild(mb);
+  mb.appendChild(div(null,null,{style:'font-size:12px;color:var(--ts);margin-bottom:10px',html:'Cada nome é ligado <b>uma vez só</b>. Os mais caros vêm primeiro. Ligou → some da lista e passa a contar no histórico de preço do insumo, no estoque e no CMV.'}));
+  const busca=el('input','fi',null,{type:'search',placeholder:'Filtrar por produto ou fornecedor…'}); mb.appendChild(busca);
+  const box=div(null,null,{style:'margin-top:8px'}); mb.appendChild(box);
+  /* junta o mesmo nome comprado de mais de um CNPJ */
+  const porDesc={};
+  rows.forEach(r=>{ const k=r.desc_norm; const g=porDesc[k]||(porDesc[k]={desc_norm:k,item_desc:r.item_desc,unidade:r.unidade,total:0,n:0,ultima:null,forns:{}}); g.total+=+r.total||0; g.n+=+r.n_compras||0; if(!g.ultima||r.ultima_compra>g.ultima) g.ultima=r.ultima_compra; g.forns[r.fornecedor_nome||((r.emitente||'?')+' (sem cadastro)')]=1; });
+  const itens=Object.values(porDesc).sort((a,b)=>b.total-a.total);
+  function desenha(){
+    box.innerHTML=''; const q=_foNorm(busca.value);
+    const vis=itens.filter(g=>!g._ok&&(!q||_foNorm(g.item_desc).includes(q)||Object.keys(g.forns).some(f=>_foNorm(f).includes(q))));
+    if(!vis.length){ box.appendChild(em('✅','Nada pendente aqui.')); return; }
+    vis.forEach(g=>{
+      const r=div(null,null,{style:'display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--rf)'});
+      r.appendChild(div(null,null,{html:'<div style="font-size:13px;font-weight:700">'+_foE(g.item_desc)+'</div><div style="font-size:11px;color:var(--ts)">'+_foE(Object.keys(g.forns).join(' · '))+' · '+g.n+' compra'+(g.n>1?'s':'')+' · '+R(g.total)+' · última '+DBR(g.ultima)+'</div>'}));
+      r.appendChild(btn('btn bp bsm','Ligar',()=>_foLigar({desc_norm:g.desc_norm,item_desc:g.item_desc,unidade:g.unidade},()=>{g._ok=true;desenha();})));
+      box.appendChild(r);
+    });
+  }
+  busca.oninput=desenha; desenha();
+  mo.appendChild(div('mf',[btn('btn bp','Concluir',fecha)]));
+  ov.appendChild(mo); document.body.appendChild(ov);
+}
+
+/* ══ FICHA DO INSUMO: fornecedores, histórico de compras e nomes na nota ════
+   Entra na ficha que já existe (abrirFichaInsumo), que abre do Estoque e das
+   Fichas Técnicas — então da ficha técnica se chega no fornecedor e vice-versa. */
+async function _foSecaoInsumo(mb,cad){
+  if(!cad||!cad.id) return;
+  const sec=div(null,null,{style:'margin-bottom:14px'});
+  const T=t=>'<div style="font-size:10px;font-weight:800;letter-spacing:1px;color:#A08B7F;text-transform:uppercase;margin:0 2px 6px">'+t+'</div>';
+  sec.innerHTML=T('Fornecedores e preços')+'<div class="ld"><div class="sp"></div>Buscando compras…</div>';
+  mb.insertBefore(sec,mb.children[1]||null);
+  const uc=cad.unidade_custo||'un';
+  const desde=(()=>{const d=new Date();d.setMonth(d.getMonth()-12);return d.toISOString().slice(0,10);})();
+  let forn=[],comp=[],apel=[];
+  try{
+    [forn,comp,apel]=await Promise.all([
+      db('rpc/insumo_precos_fornecedores','POST',{p_insumo:cad.id,p_desde:desde}),
+      db('rpc/insumo_compras','POST',{p_insumo:cad.id,p_desde:desde}),
+      db('lola_nota_insumo_map','GET',null,'?insumo_id=eq.'+cad.id+'&select=desc_norm,desc_orig,fator,origem,updated_at&order=desc_orig.asc')
+    ]);
+  }catch(e){
+    sec.innerHTML=T('Fornecedores e preços')+'<div style="background:#fff;border:1px solid var(--rb);border-radius:12px;padding:11px;font-size:11px;color:#B79A8E">Esta parte aparece depois que os SQLs de fornecedores forem rodados no Supabase.</div>';
+    return;
+  }
+  forn=forn||[]; comp=comp||[]; apel=apel||[];
+  let h='';
+  /* por fornecedor */
+  h+=T('Fornecedores e preços · 12 meses');
+  if(!forn.length) h+='<div style="background:#fff;border:1px solid var(--rb);border-radius:12px;padding:11px;font-size:11px;color:#B79A8E;margin-bottom:14px">Nenhuma compra deste insumo por nota nos últimos 12 meses.</div>';
+  else{
+    const menor=Math.min.apply(null,forn.filter(f=>f.preco_medio!=null).map(f=>+f.preco_medio));
+    h+='<div style="background:#fff;border:1px solid var(--rb);border-radius:12px;overflow:hidden;margin-bottom:14px"><table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="font-size:9.5px;text-transform:uppercase;color:#A08B7F"><td style="padding:7px 11px">Fornecedor</td><td style="text-align:right">Compras</td><td style="text-align:right">Médio</td><td style="text-align:right">Último</td><td style="text-align:right;padding-right:11px">Data</td></tr>';
+    forn.forEach((f,i)=>{
+      const nome=f.fornecedor_nome||((f.emitente||'?')+' <span style="font-size:10px;color:#9A6B1E">(CNPJ sem cadastro)</span>');
+      h+='<tr style="border-top:1px solid #F3EBE2"><td style="padding:7px 11px">'+(f.fornecedor_id?'<a href="#" data-fo="'+i+'" style="color:var(--tx);font-weight:700;text-decoration:underline dotted">'+_foE(f.fornecedor_nome)+'</a>':nome)
+        +(+f.preco_medio===menor&&forn.length>1?' <span style="color:#2C7A4B;font-weight:800;font-size:10px">MENOR</span>':'')+'</td><td style="text-align:right">'+f.n_compras+'</td><td style="text-align:right">'+_foPU(f.preco_medio,uc)+'</td><td style="text-align:right">'+_foPU(f.preco_ultimo,uc)+'</td><td style="text-align:right;padding-right:11px">'+_ifData(f.ultima_compra)+'</td></tr>';
+    });
+    h+='</table></div>';
+  }
+  /* histórico de compras */
+  if(comp.length){
+    h+=T('Histórico de compras ('+comp.length+')');
+    h+='<div style="background:#fff;border:1px solid var(--rb);border-radius:12px;overflow:hidden;margin-bottom:14px"><table style="width:100%;border-collapse:collapse;font-size:11.5px">';
+    comp.forEach((c,i)=>{
+      h+='<tr class="fo-hc" style="border-top:'+(i?'1px solid #F3EBE2':'0')+(i>=12?';display:none':'')+'"><td style="padding:6px 11px;white-space:nowrap">'+_ifData(c.data_emissao)+'</td><td>'+_foE(c.fornecedor_nome||c.emitente||'—')+' <span style="font-size:10px;color:#A08B7F">'+_foE(FO_UN[c.unit]||c.unit||'')+'</span></td><td style="text-align:right;white-space:nowrap">'+_ifNum(c.qtd_conv,2)+' '+_foE(uc)+'</td><td style="text-align:right;white-space:nowrap;padding-right:11px"><b>'+_foPU(c.preco_un,uc)+'</b></td></tr>';
+    });
+    h+='</table>'+(comp.length>12?'<button type="button" id="fo-hc-mais" class="btn bg bsm" style="margin:8px 11px">Ver todas as '+comp.length+'</button>':'')+'</div>';
+  }
+  /* nomes na nota */
+  h+=T('Como aparece nas notas ('+apel.length+')');
+  if(!apel.length) h+='<div style="background:#fff;border:1px solid var(--rb);border-radius:12px;padding:11px;font-size:11px;color:#B79A8E;margin-bottom:14px">Nenhum nome de nota ligado ainda. Ligue na aba Fornecedores ou na Entrada de Notas.</div>';
+  else{
+    const fornPorDesc={}; comp.forEach(c=>{ const k=_foNorm(c.item_desc); (fornPorDesc[k]=fornPorDesc[k]||{})[c.fornecedor_nome||c.emitente||'?']=1; });
+    h+='<div style="background:#fff;border:1px solid var(--rb);border-radius:12px;overflow:hidden;margin-bottom:14px">';
+    apel.forEach((a,i)=>{
+      const fs=Object.keys(fornPorDesc[_foNorm(a.desc_orig)]||{});
+      h+='<div style="display:flex;align-items:center;gap:8px;padding:8px 11px'+(i?';border-top:1px solid #F3EBE2':'')+'"><div style="flex:1;min-width:0"><div style="font-size:12px;font-style:italic">"'+_foE(a.desc_orig||a.desc_norm)+'"</div><div style="font-size:10.5px;color:#8A7A72">1 un. da nota = '+_ifNum(a.fator||1,3)+' '+_foE(uc)+(fs.length?' · '+_foE(fs.join(', ')):'')+'</div></div>'
+        +(SO_LEITURA?'':'<button type="button" class="btn bg bxs" data-fat="'+i+'">Conversão</button><button type="button" class="btn bxs" data-des="'+i+'" style="color:#B5302E">Desligar</button>')+'</div>';
+    });
+    h+='</div>';
+  }
+  sec.innerHTML=h;
+  const mais=sec.querySelector('#fo-hc-mais'); if(mais) mais.onclick=()=>{ sec.querySelectorAll('.fo-hc').forEach(r=>r.style.display=''); mais.remove(); };
+  sec.querySelectorAll('a[data-fo]').forEach(a=>a.addEventListener('click',async ev=>{
+    ev.preventDefault(); const f=forn[+a.dataset.fo];
+    try{ const [fo]=await db('lola_fornecedores','GET',null,'?id=eq.'+f.fornecedor_id+'&select=*'); if(fo) _foFicha(fo); }catch(e){ alert('Erro: '+e.message); }
+  }));
+  const recarrega=()=>{ sec.remove(); _foSecaoInsumo(mb,cad); };
+  sec.querySelectorAll('button[data-fat]').forEach(b=>b.onclick=async()=>{
+    const a=apel[+b.dataset.fat];
+    const v=prompt('"'+(a.desc_orig||'')+'"\n\n1 unidade da nota vale quanto em '+uc+'?\n(muda também o CMV e o histórico das notas que já entraram)',String(a.fator||1));
+    if(v==null) return; const f=parseFloat(String(v).replace(',','.')); if(!(f>0)){alert('Valor inválido.');return;}
+    try{ await db('lola_nota_insumo_map','PATCH',{fator:f,updated_at:new Date().toISOString()},'?desc_norm=eq.'+encodeURIComponent(a.desc_norm)); recarrega(); }catch(e){ alert('Erro: '+e.message); }
+  });
+  sec.querySelectorAll('button[data-des]').forEach(b=>b.onclick=async()=>{
+    const a=apel[+b.dataset.des];
+    if(!confirm('Desligar "'+(a.desc_orig||'')+'" deste insumo?\n\nAs compras com esse nome saem do histórico deste insumo e voltam para "sem insumo" até serem ligadas de novo.')) return;
+    try{ await db('lola_nota_insumo_map','PATCH',{insumo_id:null,fator:null,updated_at:new Date().toISOString()},'?desc_norm=eq.'+encodeURIComponent(a.desc_norm)); recarrega(); }catch(e){ alert('Erro: '+e.message); }
   });
 }
 
@@ -9737,6 +9924,8 @@ function _renderFichaInsumo(mb, d, ov){
   }
 
   mb.innerHTML=h;
+  /* 17/12: fornecedores, histórico de compras e nomes na nota (aba Fornecedores) */
+  try{ if(typeof _foSecaoInsumo==='function') _foSecaoInsumo(mb,c); }catch(_){}
 
   /* botão: adotar o preço da nota */
   const bt=mb.querySelector('#ifUsarPreco');
