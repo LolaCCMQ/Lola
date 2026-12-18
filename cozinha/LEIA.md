@@ -56,3 +56,14 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
 - **18/12/2026** — SQLs 01 e 02 rodados no Supabase (notebook "Fornecedores — instalar"). Aba Fornecedores
   nova **publicada no oficial** `cozinha/index.html` (igual ao `index-fornecedores-teste.html`, que ficou
   como cópia de teste). Na estreia: 100 CNPJs sem fornecedor e 239 produtos sem insumo (12 meses).
+- **18/12/2026** — **Compras/CMV: projeção do mês pela planilha "METAS Lola 2026"** (em TESTE:
+  `cozinha/index-cmc-teste.html`; oficial `index.html` não mudou). Lê a aba do mês (colunas
+  Dia · Executado · Meta): dias que já passaram = Executado; hoje e os próximos = Meta.
+  Projeção = executado + meta restante; orçamento de cada categoria = % × projeção. Vale nas
+  visões Mês/Dia/Período e Semanas (as semanas não dependem mais do faturamento digitado à mão).
+  Config em `lola_config` chave `metas_planilha` = {url, abas:{"AAAA-MM":gid}} (já gravada com os
+  gids de 2026; editável no botão Metas). A planilha precisa estar compartilhada por link (leitor)
+  ou publicada na web — enquanto estiver privada aparece o aviso e vale o cálculo antigo.
+  Só sócias (`_SOCIO`) leem a planilha. Aba abre no mês corrente (antes abria no mês anterior).
+  Ao aprovar: copiar o bloco "PLANILHA DE METAS" + mudanças em _cmvMetaLoad/_cmvRender/
+  _cmvRenderSemanas/_cmvEditMetas do teste pro `index.html`.
