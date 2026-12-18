@@ -53,3 +53,6 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
   "Fornecedores e preços", "Histórico de compras" e "Como aparece nas notas" (rpc `insumo_compras`).
   SQL: rodar `01-fornecedores-cnpj.sql` e depois `02-insumos-fornecedores.sql`.
   Pendente: a ficha do insumo da Central (`central/index.html`, cópia própria de abrirFichaInsumo).
+- **18/12/2026** — SQLs 01 e 02 rodados no Supabase (notebook "Fornecedores — instalar"). Aba Fornecedores
+  nova **publicada no oficial** `cozinha/index.html` (igual ao `index-fornecedores-teste.html`, que ficou
+  como cópia de teste). Na estreia: 100 CNPJs sem fornecedor e 239 produtos sem insumo (12 meses).
