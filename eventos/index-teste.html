@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script src="/_comum/supa-paginacao.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Eventos Lola</title>
@@ -1127,7 +1128,7 @@ function fluxoHTML(ev){
     <td class="no-print"><button class="del-row" onclick="delFluxo(${i})">×</button></td></tr>`).join('')
     :`<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:18px">Nenhum horário ainda.</td></tr>`}
   </tbody></table>
-  <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap" class="no-print"><button class="btn-ghost btn-sm" onclick="addFluxo()">+ Adicionar horário</button>${fl.length?`<button class="btn-ghost btn-sm" onclick="printFluxo()">🖨 Imprimir fluxo</button>`:''}</div>`;
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap" class="no-print"><button class="btn-ghost btn-sm" onclick="addFluxo()">+ Adicionar horário</button><button class="btn-ghost btn-sm" onclick="printFluxo()">🖨 Imprimir fluxo de serviço</button></div>`;
 }
 function addFluxo(){const ev=getEvent(view.id);ev.fluxo=ev.fluxo||[];ev.fluxo.push({h:'',o:''});save(false);renderTab();}
 function setFluxo(i,k,v){const ev=getEvent(view.id);ev.fluxo[i][k]=v;save(false);}
@@ -1913,9 +1914,9 @@ function openPrintDialog(){
    +'<button class="btn-primary" style="padding:11px" onclick="printCardapioCliente()">🍽️ Cardápio pro cliente</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="printProducoes()">👨‍🍳 Produções (comida + bebida)</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="printSeparacao()">📦 Separação: materiais + louças</button>'
-   +'<button class="btn-ghost" style="padding:11px" onclick="printFluxo()">🕒 Fluxo de serviço</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="printConvidados()">👥 Lista de convidados</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="openEquipePrint()">🧑‍🍳 Escala da equipe</button>'
+   +'<button class="btn-ghost" style="padding:11px" onclick="printFluxo()">🕒 Fluxo de serviço (horários)</button>'
    +'<button class="btn-ghost" style="padding:11px" onclick="printCompras()">🧾 Compras e notas</button>'
    +'<div style="border-top:1px solid var(--border);margin:6px 0 2px"></div>'
    +'<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:2px 0 0">Ordens de serviço por área</div>'
@@ -2051,6 +2052,7 @@ function buildPrintHTML(ev,withValues,sel){
     });
     if(withValues){var somaEq=(ev.equipe||[]).reduce(function(s,x){return s+eqTotal(x);},0);var pagoEq=(ev.equipe||[]).reduce(function(s,x){return s+(x.pago?eqTotal(x):0);},0);h+='<div style="text-align:right;font-size:12.5px;margin-top:4px"><b>Custo equipe: '+fmt(somaEq)+'</b>'+(pagoEq?(' <span style="color:#8a7d7d">(pago '+fmt(pagoEq)+')</span>'):'')+'</div>';}
   }
+  if(inc('os')){var _fl=fluxoLinhas(ev);if(_fl.length){h+=_pt('Fluxo de serviço',color)+'<table style="width:100%;border-collapse:collapse;font-size:12.5px"><tbody>'+_fl.map(function(x){return '<tr style="border-top:1px solid #f0f0f0"><td style="padding:4px;width:80px;font-weight:800;color:'+color+';white-space:nowrap;vertical-align:top">'+(esc(x.h||'')||'—')+'</td><td style="padding:4px;white-space:pre-wrap">'+esc(x.o||'')+'</td></tr>';}).join('')+'</tbody></table>';}}
   let ckHtml='';
   relevantFases(ev).filter(function(f){return inc(f.id);}).forEach(function(f){
     var items=f.itens.map(function(it,i){var ck=ev.checks[f.id+'_'+i]||{};var note=(ck.note||'').trim();var mark=ck.done?'✓':(ck.na?'–':'○');return '<div style="font-size:12px;padding:2px 0'+(ck.done?'':';color:#5a463e')+'">'+mark+' '+esc(it.t)+(note?(' <span style="color:#8a7d7d">— '+esc(note)+'</span>'):'')+'</div>';}).join('');
@@ -2058,7 +2060,6 @@ function buildPrintHTML(ev,withValues,sel){
   });
   if(ckHtml){h+=_pt('Checklist completo',color)+ckHtml;}
   const coz=(ev.cozbar||[]).filter(function(r){return r.hora||r.atividade||r.obs;});
-  {var _fl=fluxoOrdenado(ev); if(_fl.length&&inc('os')){h+=_pt('Fluxo de serviço',color)+fluxoTabelaPrint(_fl,false);}}
   if(coz.length&&inc('cozbar')){h+=_pt('Operacional Cozinha & Bar',color)+'<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="text-align:left;color:#8a7d7d"><th style="padding:3px">Setor</th><th>Atividade / informações</th></tr>'
     +coz.sort(function(a,b){return (a.setor||'').localeCompare(b.setor||'');}).map(function(r){return '<tr style="border-top:1px solid #eee"><td style="padding:3px;white-space:nowrap;vertical-align:top">'+esc(r.setor||'')+'</td><td style="white-space:pre-wrap">'+esc(r.atividade||'')+'</td></tr>';}).join('')+'</table>';}
   const mat=(ev.materiais||[]).filter(function(r){return r.item;});
@@ -2207,29 +2208,6 @@ function buildCompras(ev){
 function _doPrintHTML(html){document.getElementById('printArea').innerHTML=html;setTimeout(function(){window.print();},300);}
 function printCardapioCliente(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildCardapioCliente(ev));}
 function printSeparacao(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildSeparacao(ev));}
-/* Fluxo de serviço — folha avulsa (02/12/2026) */
-function fluxoOrdenado(ev){
-  return (ev.fluxo||[]).map(function(x,i){return {h:x.h||'',o:x.o||'',i:i};})
-    .filter(function(x){return x.h||String(x.o).trim();})
-    .sort(function(a,b){if(!a.h&&!b.h)return a.i-b.i;if(!a.h)return 1;if(!b.h)return -1;return a.h<b.h?-1:a.h>b.h?1:a.i-b.i;});
-}
-function fluxoTabelaPrint(fl,checar){
-  return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:#8a7d7d;border-bottom:1px solid #ddd">'
-    +(checar?'<th style="width:28px"></th>':'')+'<th style="padding:5px 4px;width:80px">Horário</th><th>O que acontece</th></tr></thead><tbody>'
-    +fl.map(function(x){return '<tr style="border-bottom:1px solid #f0f0f0;break-inside:avoid;page-break-inside:avoid">'
-      +(checar?'<td style="padding:7px 4px;font-size:15px">☐</td>':'')
-      +'<td style="padding:7px 4px;font-weight:800;white-space:nowrap">'+(x.h?esc(x.h):'—')+'</td><td style="padding:7px 4px">'+esc(x.o)+'</td></tr>';}).join('')
-    +'</tbody></table>';
-}
-function buildFluxo(ev){
-  const r=_phead(ev,'Fluxo de Serviço'),color=r.color;let body=r.h;
-  const fl=fluxoOrdenado(ev);
-  if(!fl.length) return body+'<div style="color:#8a7d7d;font-size:13px">Nenhum horário cadastrado no fluxo de serviço ainda.</div>'+_pfoot();
-  body+=_pt('Programação ('+fl.length+(fl.length>1?' horários':' horário')+')',color);
-  body+=fluxoTabelaPrint(fl,true);
-  return body+_pfoot();
-}
-function printFluxo(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildFluxo(ev));}
 function printConvidados(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildConvidados(ev));}
 function printProducoes(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildProducoes(ev));}
 function _osLinha(rotulo,valor){return '<div style="display:flex;gap:8px;padding:2px 0;font-size:12px"><span style="min-width:120px;color:#8a7d7d;font-weight:700">'+rotulo+'</span><span style="flex:1">'+valor+'</span></div>';}
@@ -2264,6 +2242,18 @@ function buildOSArea(ev,k){
   return body+_pfoot();
 }
 function printOSArea(k){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildOSArea(ev,k));}
+function fluxoLinhas(ev){return (ev.fluxo||[]).filter(function(x){return String(x.h||'').trim()||String(x.o||'').trim();});}
+function buildFluxo(ev){
+  const r=_phead(ev,'Fluxo de serviço'),color=r.color;let body=r.h;
+  const fl=fluxoLinhas(ev);
+  if(!fl.length) return body+'<div style="color:#8a7d7d;font-size:13px">Nenhum horário cadastrado no fluxo de serviço.</div>'+_pfoot();
+  body+=_pt('Horários e programação',color);
+  body+='<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;color:#8a7d7d;border-bottom:2px solid '+color+'"><th style="padding:6px;width:90px">Horário</th><th style="padding:6px">O que acontece</th><th style="width:44px;text-align:center">Ok</th></tr></thead><tbody>'
+    +fl.map(function(x){return '<tr style="border-bottom:1px solid #eee"><td style="padding:8px 6px;font-weight:800;color:'+color+';white-space:nowrap;vertical-align:top">'+(esc(x.h||'')||'—')+'</td><td style="padding:8px 6px;white-space:pre-wrap">'+esc(x.o||'')+'</td><td style="text-align:center;font-size:16px;color:#8a7d7d">☐</td></tr>';}).join('')
+    +'</tbody></table>';
+  return body+_pfoot();
+}
+function printFluxo(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildFluxo(ev));}
 function printCompras(){const ev=getEvent(view.id);if(!ev)return;closePrintDialog();_doPrintHTML(buildCompras(ev));}
 /* ===== Equipe (escala de freelas) ===== */
 const CARGOS=["Cozinha","Bar","Atendimento","Recepção","Outro"];
@@ -2761,6 +2751,16 @@ function orcHTML(ev){
     <button class="btn-primary btn-sm" onclick="gerarProposta()">📄 Proposta de Orçamento (gera V${(Number(ev.orcVersao)||0)+1})</button>
     <span class="hint">${(Number(ev.orcVersao)||0)?('última emissão: <b>'+esc(ev.nome)+' V'+ev.orcVersao+'</b>'):'nenhuma proposta emitida ainda'}</span>
   </div>
+  <div class="no-print" style="margin:14px 0;padding:12px 14px;border:1.5px solid var(--vinho-muted);border-radius:12px;background:var(--cream)">
+    <div style="font-weight:700;color:var(--vinho-deep);margin-bottom:8px">📎 Propostas enviadas ao cliente (PDF)</div>
+    ${propostasEnviadas(ev).map(function(p,i){return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--border,#eee)">'
+      +'<a href="'+esc(p.url)+'" target="_blank" rel="noopener" style="font-weight:600">📄 '+esc(p.name||'proposta.pdf')+'</a>'
+      +'<span class="hint">enviada em '+esc(p.data?String(p.data).split('-').reverse().join('/'):'—')+'</span>'
+      +'<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" '+(p.aprovada?'checked':'')+' onchange="setPropostaAprovada('+i+',this.checked)"> aprovada pelo cliente</label>'
+      +'<input class="mini-input" style="flex:1;min-width:140px" placeholder="observação (ex.: versão, o que mudou)" value="'+esc(p.obs||'')+'" onchange="setPropostaObs('+i+',this.value)">'
+      +'<button class="btn-ghost btn-sm" onclick="delPropostaEnviada('+i+')">remover</button></div>';}).join('')||'<div class="hint">Nenhuma proposta anexada ainda.</div>'}
+    <div style="margin-top:8px"><input type="file" accept="application/pdf" onchange="uploadPropostaEnviada(this)"></div>
+  </div>
 
   <div class="no-print" style="margin:16px 0;padding:12px 14px;border:1.5px solid var(--vinho-muted);border-radius:12px;background:var(--cream)">
     <div style="font-weight:700;color:var(--vinho-deep);margin-bottom:8px">Fechamento do orçamento</div>
@@ -3037,6 +3037,26 @@ async function uploadCompraAnexo(inputEl,i){
   try{inputEl.value='';}catch(e){}
 }
 function delCompraAnexo(i){const ev=getEvent(view.id);const list=comprasList(ev);list[i].anexo=null;save();renderTab();}
+function propostasEnviadas(ev){ev.pag=ev.pag||{};return Array.isArray(ev.pag.propostas)?ev.pag.propostas:[];}
+async function uploadPropostaEnviada(inputEl){
+  const f=inputEl&&inputEl.files&&inputEl.files[0]; if(!f) return;
+  const ev=getEvent(view.id); ev.pag=ev.pag||{};
+  showFlash('Enviando '+f.name+'…');
+  try{
+    const safe=f.name.replace(/[^\w.\-]+/g,'_');
+    const path='enviadas/'+Date.now()+'_'+safe;
+    const up=await sb.storage.from('anexos').upload(path,f,{contentType:f.type||'application/pdf'});
+    if(up.error) throw up.error;
+    const url=sb.storage.from('anexos').getPublicUrl(path).data.publicUrl;
+    const list=propostasEnviadas(ev).slice(); list.push({url:url,name:f.name,data:new Date().toISOString().slice(0,10),aprovada:false,obs:''});
+    ev.pag.propostas=list;
+    save(); renderTab(); showFlash(f.name+' anexado ✓');
+  }catch(e){ showFlash('Erro ao anexar: '+((e&&e.message)||e),true); }
+  try{inputEl.value='';}catch(e){}
+}
+function setPropostaAprovada(i,v){const ev=getEvent(view.id);const l=propostasEnviadas(ev);if(l[i]){l[i].aprovada=!!v;save();renderTab();}}
+function setPropostaObs(i,v){const ev=getEvent(view.id);const l=propostasEnviadas(ev);if(l[i]){l[i].obs=v;save(false);}}
+function delPropostaEnviada(i){if(!confirm('Remover esta proposta da lista? (o arquivo continua guardado)'))return;const ev=getEvent(view.id);const l=propostasEnviadas(ev);l.splice(i,1);save();renderTab();}
 function setPag(k,v){const ev=getEvent(view.id);ev.pag=ev.pag||{};ev.pag[k]=v;save(false);renderTab();}
 function toggleAutorizado(){var ev=getEvent(view.id);ev.pag=ev.pag||{};ev.pag.orcAutorizado=!ev.pag.orcAutorizado;save(false);renderTab();}
 async function enviarPedidoCentral(){
