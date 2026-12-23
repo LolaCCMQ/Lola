@@ -72,3 +72,7 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
   (script `_comum/scripts/metas_sync.py` gera o SQL; roda num notebook do Supabase).
   Tarefa agendada atualiza 2x por dia (mês corrente + anterior). O teste `index-cmc-teste.html`
   lê primeiro esse `metas_dias`; ler o Google direto ficou só de reserva.
+- **23/12/2026** — Projeção pela planilha METAS **publicada no oficial** `cozinha/index.html`
+  (igual ao `index-cmc-teste.html`, que fica como cópia de teste). Colaboradores (não sócias)
+  veem só percentuais: meta de CMC, CMC projetado, CMC até hoje, % do orçamento usado (geral e
+  por categoria) e CMC real por semana — nenhum valor de faturamento, meta ou orçamento em R$.

@@ -7189,7 +7189,8 @@ async function _cmvMetaLoad(){
   _cmv.meta={cats:cats||[], fat:fat, fatFonte:fonte, y:y, mo:mo, fatSem:fatSem, fatReal:fatReal};
   /* 18/12 (Mahara): meta e executado por dia vêm da planilha "METAS Lola 2026" (só sócias veem) */
   _cmv.plan=null;
-  if(_SOCIO){ try{ _cmv.plan=await _cmvPlanLoad(mes); }catch(e){ _cmv.plan={ok:false, erro:e.message||String(e)}; } }
+  /* 23/12: todos carregam (colaboradores veem só os %; valores de venda ficam só para sócias) */
+  try{ _cmv.plan=await _cmvPlanLoad(mes); }catch(e){ _cmv.plan={ok:false, erro:e.message||String(e)}; }
 }
 
 /* ══ PLANILHA DE METAS → projeção do faturamento do mês (18/12 Mahara) ══
@@ -7333,6 +7334,24 @@ function _cmvPlanResumo(f,pctTot,gasto,titulo){
     +_cmvBar(orc>0?gasto/orc:0);
   return h;
 }
+/* 23/12 (Mahara): visão dos colaboradores — só percentuais de CMC, nenhum valor de venda/orçamento */
+function _cmvPctResumo(f,pctTot,gasto){
+  const orc=f.proj*pctTot, cmcProj=f.proj>0?gasto/f.proj:null, cmcHoje=f.real>0?gasto/f.real:null, uso=orc>0?gasto/orc:0;
+  const K=function(t){return '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ts);opacity:.7;font-weight:700">'+t+'</div>';};
+  const V=function(t,st){return '<div style="font-family:Georgia,serif;font-size:19px;font-weight:700;'+(st||'color:var(--tp)')+'">'+t+'</div>';};
+  return '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px">'
+    +'<div>'+K('Meta de CMC')+V(_cmvPct(pctTot))+'</div>'
+    +'<div>'+K('CMC projetado')+V(cmcProj!=null?_cmvPct(cmcProj,1):'—','color:'+((cmcProj||0)>pctTot?'#B5302E':'#2C7A4B'))+'</div>'
+    +'<div>'+K('CMC até hoje')+V(cmcHoje!=null?_cmvPct(cmcHoje,1):'—','color:'+((cmcHoje||0)>pctTot?'#B5302E':'var(--tp)'))+'</div>'
+    +'<div>'+K('Orçamento usado')+V(_cmvPct(uso),'color:'+(uso>1.001?'#B5302E':(uso>0.85?'#9A6B1E':'var(--tp)')))+'</div>'
+  +'</div>'+_cmvBar(uso)
+  +'<div style="font-size:11px;color:var(--ts);opacity:.7;margin-top:7px">CMC = compras ÷ faturamento. Projetado usa o faturamento do mês inteiro (realizado + meta dos dias que faltam).</div>';
+}
+function _cmvPctCat(gasto,f,pct){
+  if(!f||!(f.proj>0)) return '';
+  const cmc=gasto/f.proj, orc=f.proj*(+pct||0), uso=orc>0?gasto/orc:0;
+  return '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;font-size:11.5px;color:var(--ts)"><span>CMC <b style="color:'+(cmc>(+pct||0)?'#B5302E':'var(--tp)')+'">'+_cmvPct(cmc,1)+'</b> <span style="opacity:.6">· meta '+_cmvPct(pct,1)+'</span></span><span style="font-weight:700;color:'+(uso>1.001?'#B5302E':'#2C7A4B')+'">'+_cmvPct(uso)+' do orçamento</span></div>'+_cmvBar(uso);
+}
 function _cmvPlanAviso(){
   const P=_cmv.plan; if(!_SOCIO||!P) return '';
   if(P.semLink) return '<div style="font-size:11.5px;color:#9A6B1E;background:#FBF0DD;border-radius:9px;padding:8px 11px;margin-top:9px">Ligue a <b>planilha de metas</b> (botão <b>Metas</b>) pra projetar o mês com o executado real + a meta dos dias que faltam.</div>';
@@ -7386,7 +7405,7 @@ function _cmvRender(res,rows,desde,ate){
   const ld=_cmvLastDay(_cmv.mes);
   const diasPer=Math.round((new Date(ate+'T12:00:00')-new Date(desde+'T12:00:00'))/86400000)+1;
   const fator=Math.max(0,Math.min(1,diasPer/ld));
-  const planF=_SOCIO?_cmvFat(desde,ate):null; // 18/12: com a planilha, o faturamento do período = executado (dias passados) + meta (dias que faltam)
+  const planF=_cmvFat(desde,ate); // 18/12: com a planilha, o faturamento do período = executado (dias passados) + meta (dias que faltam)
   const fat=planF?planF.proj:((meta.fat!=null)?meta.fat*fator:null);
   const pctTot=cmcCats.reduce(function(s,c){return s+(+c.pct||0);},0);
   let gastoCMC=0; cmcCats.forEach(function(c){ gastoCMC+=((byPlano[c.plano_id]&&byPlano[c.plano_id].total)||0); });
@@ -7399,7 +7418,7 @@ function _cmvRender(res,rows,desde,ate){
   const cmcHead=div(null,null,{style:'background:#fff;border:1px solid var(--rb);border-radius:14px;padding:14px 16px;margin-bottom:14px'});
   const _btns='<span style="display:flex;gap:6px"><button id="cmcRefresh" class="btn bo bsm" title="Reler a planilha de metas"><i class="ph-duotone ph-arrows-clockwise"></i></button><button id="cmcGear" class="btn bo bsm" style="font-weight:700"><i class="ph-duotone ph-gear"></i> Metas</button></span>';
   if(!_SOCIO){
-    cmcHead.innerHTML='<div style="font-weight:800;color:var(--v);font-size:15px">Controle de CMC · '+_cmvMesLabel(_cmv.mes)+'</div><div style="font-size:11.5px;color:var(--ts);margin-top:6px">Gasto CMC: <b>'+R(gastoCMC)+'</b></div>';
+    cmcHead.innerHTML='<div style="font-weight:800;color:var(--v);font-size:15px">Controle de CMC · '+_cmvMesLabel(_cmv.mes)+'</div><div style="font-size:11.5px;color:var(--ts);margin-top:6px">Gasto CMC: <b>'+R(gastoCMC)+'</b></div>'+(planF?_cmvPctResumo(planF,pctTot,gastoCMC):'');
   } else if(planF){
     cmcHead.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-weight:800;color:var(--v);font-size:15px">Controle de CMC · '+(desde===ate?DBR(desde):(diasPer>=ld?_cmvMesLabel(_cmv.mes):DBR(desde)+' a '+DBR(ate)))+'</div>'+_btns+'</div>'
       +_cmvPlanResumo(planF,pctTot,gastoCMC,diasPer>=ld?'Faturamento projetado do mês':'Faturamento do período')
@@ -7442,6 +7461,7 @@ function _cmvRender(res,rows,desde,ate){
       hd.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'
         +'<span style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">'+(g?'<i class="ph-duotone '+(open?'ph-caret-down':'ph-caret-right')+'" style="color:var(--v)"></i>':'<i class="ph-duotone ph-circle-dashed" style="color:var(--ts);opacity:.45;font-size:14px"></i>')+'<b style="font-size:14px;color:var(--tp)">'+_enEsc(c.categoria)+'</b>'+(g?'<span style="font-size:11px;color:var(--ts);opacity:.7">'+g.rows.length+' insumos</span>':'<span style="font-size:11px;color:var(--ts);opacity:.55">sem compras</span>')+'</span>'
         +'<b style="font-family:Georgia,serif;font-size:16px;color:var(--v)">'+R(gasto)+'</b></div>'
+        +((!_SOCIO&&planF)?_cmvPctCat(gasto,planF,c.pct):'')
         +(metaRs!=null?('<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;font-size:11.5px;color:var(--ts)"><span>'+(planF?'orçado ':'meta ')+R(metaRs)+' <span style="opacity:.55">('+_cmvPct(c.pct)+')</span></span><span style="font-weight:700;color:'+(rest<0?'#B5302E':'#2C7A4B')+'">'+(rest<0?'estourou '+R(-rest):'resta '+R(rest))+'</span></div>'+_cmvBar(uso)):'');
       if(g){ hd.onclick=function(){ _cmv.open[key]=(open?false:true); _cmvRender(res,rows,desde,ate); }; }
       card.appendChild(hd);
@@ -7584,7 +7604,7 @@ function _cmvRenderSemanas(res){
   let gasto=0; cats.forEach(function(c){ gasto+=(byP[c.plano_id]||0); });
   const totalGeral=srcRows.reduce(function(s,x){return s+(+x.valor||0);},0);
   /* 18/12: com a planilha de metas, cada semana usa executado (dias passados) + meta (dias que faltam) */
-  const planM=_SOCIO?_cmvFat(_cmv.mes+'-01',_cmv.mes+'-'+pad(ld)):null;
+  const planM=_cmvFat(_cmv.mes+'-01',_cmv.mes+'-'+pad(ld));
   const planW=planM?S.weeks.map(function(w){ return _cmvFat(w.de,w.ate); }):null;
   const planP=planM?(isMes?planM:planW[wi]):null;
   const perFat=planP?planP.real:(isMes?fatReal:(fatSem[wi]!=null?fatSem[wi]:null));
@@ -7600,7 +7620,7 @@ function _cmvRenderSemanas(res){
 
   const cmcHead=div(null,null,{style:'background:#fff;border:1px solid var(--rb);border-radius:14px;padding:14px 16px;margin-bottom:12px'});
   if(!_SOCIO){
-    cmcHead.innerHTML='<div style="font-weight:800;color:var(--v);font-size:15px">Controle de CMC · '+_enEsc(per.lbl)+'</div><div style="font-size:11.5px;color:var(--ts);margin-top:6px">Gasto: <b>'+R(gasto)+'</b></div>';
+    cmcHead.innerHTML='<div style="font-weight:800;color:var(--v);font-size:15px">Controle de CMC · '+_enEsc(per.lbl)+'</div><div style="font-size:11.5px;color:var(--ts);margin-top:6px">Gasto: <b>'+R(gasto)+'</b></div>'+(planP?_cmvPctResumo(planP,pctTot,gasto):'');
   } else {
     let hh='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-weight:800;color:var(--v);font-size:15px">Controle de CMC · '+_enEsc(per.lbl)+'</div><span style="display:flex;gap:6px"><button id="cmcRefresh" class="btn bo bsm" title="Reler a planilha de metas"><i class="ph-duotone ph-arrows-clockwise"></i></button><button id="cmcGear" class="btn bo bsm" style="font-weight:700"><i class="ph-duotone ph-gear"></i> Metas</button></span></div>';
     if(planP){
@@ -7630,7 +7650,7 @@ function _cmvRenderSemanas(res){
   S.weeks.forEach(function(w,i){ pickw.appendChild(mkPick(i+1,'Semana '+(i+1),w.lbl)); });
   res.appendChild(pickw);
 
-  if(_SOCIO){
+  if(_SOCIO||planW){
     const strip=div(null,null,{style:'display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px'});
     S.weeks.forEach(function(w,i){
       let g=0; cats.forEach(function(c){ g+=(w.byPlano[c.plano_id]||0); });
@@ -7649,7 +7669,7 @@ function _cmvRenderSemanas(res){
     const metaMes=planM?planM.proj*(+c.pct||0):((_SOCIO&&fat!=null)?fat*(+c.pct||0):null);
     const metaSem=(metaMes!=null)?metaMes/4:null;
     const metaWk=function(i){ return planW?planW[i].proj*(+c.pct||0):metaSem; };
-    const metaP=planP?planP.proj*(+c.pct||0):((metaMes!=null)?(isMes?metaMes:metaSem):null);
+    const metaP=!_SOCIO?null:(planP?planP.proj*(+c.pct||0):((metaMes!=null)?(isMes?metaMes:metaSem):null));
     const idealC=(_SOCIO&&perFat!=null)?perFat*(+c.pct||0):null;
     const restC=planP?(metaP-gasto1):((idealC!=null)?idealC-gasto1:null);
     const card=div(null,null,{style:'background:#fff;border:1px solid var(--rb);border-radius:14px;margin-bottom:12px;overflow:hidden'});
@@ -7670,6 +7690,7 @@ function _cmvRenderSemanas(res){
       wgrid.appendChild(cell);
     });
     card.appendChild(wgrid);
+    if(!_SOCIO && planP){ const pc=div(null,null,{style:'padding:0 15px 10px'}); pc.innerHTML=_cmvPctCat(gasto1,planP,c.pct); card.appendChild(pc); }
     if(_SOCIO && idealC!=null){
       const f=div(null,null,{style:'display:flex;gap:16px;flex-wrap:wrap;padding:10px 15px;border-top:1px dashed #EEE3D6'});
       f.innerHTML='<div>'+K(planP?'Ideal até hoje':'Ideal executado')+V(R(idealC),'font-size:14px')+'</div>'
