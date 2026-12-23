@@ -67,3 +67,8 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
   Só sócias (`_SOCIO`) leem a planilha. Aba abre no mês corrente (antes abria no mês anterior).
   Ao aprovar: copiar o bloco "PLANILHA DE METAS" + mudanças em _cmvMetaLoad/_cmvRender/
   _cmvRenderSemanas/_cmvEditMetas do teste pro `index.html`.
+- **23/12/2026** — A planilha METAS continua **privada**. O Claude lê pelo Drive e grava em
+  `lola_config` chave `metas_dias:AAAA-MM` = {lidoEm, dup, dias:{"AAAA-MM-DD":{exec,meta}}}
+  (script `_comum/scripts/metas_sync.py` gera o SQL; roda num notebook do Supabase).
+  Tarefa agendada atualiza 2x por dia (mês corrente + anterior). O teste `index-cmc-teste.html`
+  lê primeiro esse `metas_dias`; ler o Google direto ficou só de reserva.

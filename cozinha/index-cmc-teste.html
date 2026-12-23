@@ -7241,6 +7241,18 @@ function _cmvPlanUrl(cfg,mes){
 async function _cmvPlanLoad(mes,force){
   if(!force && _cmvPlanCache[mes]) return _cmvPlanCache[mes];
   const cfg=await _cmvPlanCfg(); _cmv.planCfg=cfg;
+  /* 23/12: caminho principal — a planilha (privada) é lida pelo Claude via Drive e gravada em
+     lola_config 'metas_dias:AAAA-MM' (tarefa agendada, 2x por dia). Ler direto do Google fica de reserva. */
+  try{
+    const sv=await db('lola_config','GET',null,'?select=value&key=eq.'+encodeURIComponent('metas_dias:'+mes));
+    if(sv&&sv[0]&&sv[0].value){
+      const j=JSON.parse(sv[0].value);
+      if(j&&j.dias&&Object.keys(j.dias).length){
+        const res={ok:true, dias:j.dias, dup:j.dup||[], nDias:Object.keys(j.dias).length, lidoEm:j.lidoEm?new Date(j.lidoEm):null, fonte:'sync'};
+        _cmvPlanCache[mes]=res; return res;
+      }
+    }
+  }catch(e){}
   const url=_cmvPlanUrl(cfg,mes);
   if(!url) return {ok:false, semLink:true};
   if(/\/d\/e\//.test(url) && !(cfg.abas||{})[mes]) return {ok:false, erro:'Falta dizer qual é a aba de '+_cmvMesLabel(mes)+' (link publicado precisa da aba). Toque em Metas.'};
@@ -7301,7 +7313,7 @@ function _cmvPlanResumo(f,pctTot,gasto,titulo){
   const cmcAteHoje=f.real>0?gasto/f.real:null, cmcProj=f.proj>0?gasto/f.proj:null;
   const ating=f.metaTot>0?f.proj/f.metaTot:null;
   let h='<div style="background:#FAF6F0;border-radius:10px;padding:9px 11px;margin-top:9px;font-size:12px;color:var(--ts);line-height:1.55">'
-    +'<b style="color:var(--tp)">'+_enEsc(titulo||'Faturamento projetado')+'</b> <span style="opacity:.6">· planilha METAS</span><br>'
+    +'<b style="color:var(--tp)">'+_enEsc(titulo||'Faturamento projetado')+'</b> <span style="opacity:.6">· planilha METAS'+((_cmv.plan&&_cmv.plan.lidoEm)?(' · atualizada '+_cmv.plan.lidoEm.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'')+'</span><br>'
     +'Executado ('+f.nReal+' dia'+(f.nReal===1?'':'s')+' que já passaram): <b>'+R(f.real)+'</b><br>'
     +'Meta dos dias que faltam ('+f.nResto+'): <b>'+R(f.resto)+'</b><br>'
     +'<span style="color:var(--v)">= Projeção: <b style="font-size:13.5px">'+R(f.proj)+'</b></span>'
