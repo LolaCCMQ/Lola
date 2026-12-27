@@ -34,3 +34,13 @@ o mesmo card nos dois lugares. Mudar nome ou significado de campo aqui **quebra 
 ## Onde paramos
 - 18/08/2026 — movido de `/registros.html` para `/reunioes/index.html`. Nada mudou por
   dentro. Atualizados: 4 pontos no `index.html` e 2 no `central/index.html`.
+- 27/12/2026 — **Planejamento** (TESTE, `reunioes/index-teste.html` + `reunioes/planejamento.js`): telas Eventos, Agenda,
+  Pautas e Apoiadores. A aba "Reunião de Líderes" sai do menu; o código e a tabela `lola_reuniao_lideres` continuam.
+  - Banco: `reunioes/sql/2026-12-27-planejamento.sql` (4 tabelas novas, nada existente muda). Sem ele a tela abre e avisa.
+  - Eventos é só leitura, sem contato do cliente e sem valores. Quem edita é o `/eventos/`.
+  - **Assuntos** (`reunioes/assuntos.js`): um assunto = um registro de `lola_assuntos`, com um responsável principal (`dono`),
+    os envolvidos (`responsaveis`) e etapas por setor (`lola_assunto_etapas`). Os setores são os do `CATS`, menos Reunião.
+    Tarefa antiga, sem etapas, continua valendo e aparece na fila de todos os responsáveis.
+  - **Reunião guiada**: confere combinados, trata pautas e gera a ata. O rascunho fica em `lola_reunioes`.
+  - Google Agenda: `supabase/functions/agenda-lola/index.ts` (instruções no topo). Sem ela, a tela segue funcionando.
+  - Não gravar valores do contrato de apoiador nessas tabelas: a chave pública do portal lê tudo.
