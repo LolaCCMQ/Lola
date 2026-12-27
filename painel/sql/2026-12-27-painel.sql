@@ -28,7 +28,7 @@ declare
   seg date; dom date; ref date; m1 date; m2 date;
   j_dias jsonb; j_mes jsonb; j_cmc jsonb; j_canc jsonb; j_prod jsonb; j_prox jsonb; j_set jsonb; j_desc jsonb; j_div jsonb;
   at jsonb := '[]'; x record; n int; t text; d date;
-  s_venda numeric; s_meta numeric; s_total numeric; s_pax numeric; s_ref numeric; ult date; lido text;
+  s_venda numeric; s_meta numeric; s_total numeric; s_pax numeric; s_ref numeric; s_tref numeric; ult date; lido text;
   mv numeric; mm numeric; resto numeric; proj numeric; pend text; g_forn numeric; g_cen numeric; pct_meta numeric; hoje_pes int;
 begin
   select a.nivel, a.nome into v_nivel, v_nome from lola_painel_acesso a where a.email = lower(auth.jwt()->>'email');
@@ -55,14 +55,14 @@ begin
               'tk_pct',round(100*(s.total/nullif(s.pax,0))/nullif(s.r,0)))
             || case when so then jsonb_build_object('venda',s.venda,'meta',s.meta,'ticket',round(s.total/nullif(s.pax,0),2)) else '{}' end order by s.d) from sem s),
     (select sum(venda) from sem), (select sum(meta) from sem where venda is not null and meta is not null),
-    (select sum(total) from sem where pax>0), (select sum(pax) from sem where pax>0), (select sum(r*pax) from sem where pax>0 and r is not null),
+    (select sum(total) from sem where pax>0), (select sum(pax) from sem where pax>0), (select sum(r*pax) from sem where pax>0 and r is not null), (select sum(total) from sem where pax>0 and r is not null), /* só dias que têm média para comparar */
     (select max(dd.d) from dd where dd.venda is not null),
     (select sum(venda) from dd where dd.d between m1 and m2), (select sum(meta) from dd where dd.d between m1 and m2),
     (select sum(meta) from dd where dd.d between m1 and m2 and venda is null),
     (select string_agg(to_char(dd.d,'DD/MM'),', ' order by dd.d) from dd where dd.d between m1 and m2 and dd.d<hoje and meta>0 and venda is null),
     (select (round(dd.meta/nullif(tk.rp,0)/10)*10)::int from dd join tk on tk.d=dd.d where dd.d=hoje and dd.meta>0),
     (select jsonb_agg(jsonb_build_object('d',dd.d,'planilha',ex,'bitbar',bit) order by dd.d) from dd where dd.d between m1 and m2 and ex is not null and bit is not null and abs(ex-bit)>greatest(1000,bit*0.2))
-  into j_dias,s_venda,s_meta,s_total,s_pax,s_ref,ult,mv,mm,resto,pend,hoje_pes,j_div;
+  into j_dias,s_venda,s_meta,s_total,s_pax,s_ref,s_tref,ult,mv,mm,resto,pend,hoje_pes,j_div;
   proj := coalesce(mv,0)+coalesce(resto,0);
   j_mes := jsonb_build_object('mes',m1,'proj_pct',round(100*proj/nullif(mm,0)))
     || case when so then jsonb_build_object('venda',mv,'meta',mm,'proj',proj,'sem_dado',pend,'divergencias',coalesce(j_div,'[]')) else '{}' end;
@@ -133,7 +133,7 @@ begin
   from (select coalesce(nullif(z.motivo,''),'sem motivo') mot,count(*) c,coalesce(sum(z.valor),0) v from lola_descartes z where z.unidade='ccmq' and z.data>=d group by 1) w;
 
   return jsonb_build_object('nivel',case when so then 'socia' else 'lider' end,'pode_alternar',v_nivel='socia','nome',v_nome,'hoje',hoje,'seg',seg,'dom',dom,'vendas_ate',ult,
-    'semana',jsonb_build_object('pct',round(100*s_venda/nullif(s_meta,0)),'pessoas',s_pax,'tk_pct',round(100*s_total/nullif(s_ref,0)),'dias',coalesce(j_dias,'[]'))
+    'semana',jsonb_build_object('pct',round(100*s_venda/nullif(s_meta,0)),'pessoas',s_pax,'tk_pct',round(100*s_tref/nullif(s_ref,0)),'dias',coalesce(j_dias,'[]'))
       || case when so then jsonb_build_object('venda',s_venda,'meta',s_meta,'ticket',round(s_total/nullif(s_pax,0),2)) else '{}' end,
     'hoje_pessoas',hoje_pes,'mes',j_mes,'cmc',j_cmc,'cancelamentos',coalesce(j_canc,'[]'),'produtos',coalesce(j_prod,'{}'),'proximos',coalesce(j_prox,'[]'),'setores',coalesce(j_set,'[]'),'atencao',at,'descartes',j_desc);
 end $fn$;
