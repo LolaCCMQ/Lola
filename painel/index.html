@@ -34,6 +34,7 @@ li a{color:inherit;text-decoration:none;display:flex;gap:10px;flex:1;align-items
 .av{background:#FDF0DC;color:#6B3D00;border-radius:12px;padding:11px 14px;margin-bottom:12px;font-size:.88rem}.av.r{background:#F9E1DE;color:#7E1E1F}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.two h3{font-size:.86rem;color:var(--txt);margin-bottom:2px}.vz{color:var(--txt);font-size:.9rem}
 .dia small{font-weight:500;color:#F3DAD5}.dia{grid-template-columns:72px 1fr 128px}.dia span{white-space:nowrap}.tc{font-size:.8rem;color:#F3DAD5}
+.tr i.ev{background-image:repeating-linear-gradient(135deg,rgba(125,30,31,.38) 0 4px,transparent 4px 9px)}
 #carr{padding:60px 0;text-align:center;color:var(--txt)}
 @media(max-width:820px){.dia{grid-template-columns:70px 1fr 104px;gap:8px}}
 @media(max-width:420px){.two{gap:12px}}
@@ -51,7 +52,7 @@ li a{color:inherit;text-decoration:none;display:flex;gap:10px;flex:1;align-items
 <script>
 (function(){
 'use strict';
-var $=function(i){return document.getElementById(i);},D=null,dia=null,lider=false,av=null,seq=0;
+var $=function(i){return document.getElementById(i);},D=null,dia=null,lider=false,av=null,seq=0,PU=null;
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
 var R=function(n,c){return n==null?'—':'R$ '+(+n).toLocaleString('pt-BR',{minimumFractionDigits:c||0,maximumFractionDigits:c||0});};
 var P=function(n,c){return n==null?'—':(+n).toLocaleString('pt-BR',{maximumFractionDigits:c||0})+'%';};
@@ -67,6 +68,10 @@ function ul(l,v){return l.length?'<ul>'+l.join('')+'</ul>':'<p class="vz">'+v+'<
 function tk(n){return n==null?'':n>=103?(n-100)+'% acima':n<=97?(100-n)+'% abaixo':'na média';}
 
 async function buscar(){
+  if(PU){ /* líder, pelo login do portal */
+    var x=await fetch(SB_URL+'/rest/v1/rpc/painel_lola_portal',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_user:PU,p_dia:dia})});
+    if(!x.ok)throw new Error('O banco respondeu '+x.status);return await x.json();
+  }
   var s=await lolaEnsure();if(!s){location.reload();return;}
   var r=await fetch(SB_URL+'/rest/v1/rpc/painel_lola',{method:'POST',headers:lolaHeaders(),body:JSON.stringify({p_dia:dia,p_como_lider:lider})});
   if(!r.ok)throw new Error('O banco respondeu '+r.status);return await r.json();
@@ -89,15 +94,15 @@ function desenhar(){
   $('per').textContent=cu(D.seg)+' a '+cu(D.dom);$('seg').disabled=mais(D.dom,1)>=D.hoje&&atual||D.dom>=D.hoje;
   $('modo').innerHTML=D.pode_alternar?'<div class="sel" role="group" aria-label="Versão"><button class="'+(so?'on':'')+'" data-l="0">Sócias</button><button class="'+(so?'':'on')+'" data-l="1">Como os líderes veem</button></div>':'';
   if(atual&&D.vendas_ate&&D.vendas_ate<mais(D.hoje,-1)){var falta=w.dias.some(function(x){return x.d>D.vendas_ate&&x.d<D.hoje&&(x.meta==null||x.meta>0)&&x.pct==null&&dt(x.d).getDay()!==1;});if(falta)H+='<div class="av">As vendas estão atualizadas só até '+ds(D.vendas_ate)+'.</div>';}
-  if(so&&m.divergencias&&m.divergencias.length)H+='<div class="av r">A planilha METAS e o Bitbar não batem: '+m.divergencias.map(function(x){return ds(x.d)+', planilha '+R(x.planilha)+' e Bitbar '+R(x.bitbar);}).join('; ')+'. O painel está usando a planilha, e isso muda o mês e a projeção.</div>';
-  var mx=Math.max(130,Math.max.apply(null,w.dias.map(function(x){return x.pct||0;}))),dias=w.dias.filter(function(x){return x.pct!=null||x.pessoas||x.d>=D.hoje||x.meta;});
-  H+='<section class="hero"><div><h2>'+(atual?'Semana até '+ds(D.vendas_ate||D.seg):'Semana fechada')+'</h2><div class="big">'+(so?R(w.venda):P(w.pct)+' da meta')+'</div><p class="q">'+(so?P(w.pct)+' da meta de '+R(w.meta)+' para estes dias':'Só os dias que já têm venda')+'</p><dl>'
-    +(so?'<div><dt>Ticket médio, com serviço</dt><dd>'+R(w.ticket,2)+' <span class="tc">'+tk(w.tk_pct)+'</span></dd></div>':'<div><dt>Ticket médio</dt><dd>'+(tk(w.tk_pct)||'—')+(w.tk_pct>=103||w.tk_pct<=97?' da média':'')+'</dd></div>')
-    +'<div><dt>Pessoas, pelo Bitbar</dt><dd>'+N(w.pessoas)+'</dd></div>'
+  if(so&&m.divergencias&&m.divergencias.length)H+='<div class="av r">A planilha METAS e o Bitbar não batem: '+m.divergencias.map(function(x){return ds(x.d)+', planilha '+R(x.planilha)+' e Bitbar '+R(x.bitbar);}).join('; ')+'. O painel usa a planilha. A comparação é sem os eventos.</div>';
+  var mx=Math.min(220,Math.max(130,Math.max.apply(null,w.dias.map(function(x){return x.pct||0;})))),dias=w.dias.filter(function(x){return x.pct!=null||x.d>=D.hoje||x.meta;});
+  H+='<section class="hero"><div><h2>'+(atual?'Semana até '+ds(D.vendas_ate||D.seg):'Semana fechada')+'</h2><div class="big">'+(so?R(w.venda):P(w.pct)+' da meta')+'</div><p class="q">'+(so?P(w.pct)+' da meta de '+R(w.meta)+' para estes dias'+(w.evento>0?'. Inclui '+R(w.evento)+' de evento':''):'Só os dias que já têm venda'+(w.tem_evento?', com evento':''))+'</p><dl>'
+    +'<div><dt>Ticket médio do salão, sem os 10%</dt><dd>'+R(w.ticket,2)+' <span class="tc">'+tk(w.tk_pct)+'</span></dd></div>'
+    +(so?'<div><dt>Pessoas, pela planilha METAS</dt><dd>'+N(w.pessoas)+'</dd></div>':'')
     +(so?'<div><dt>'+M[+m.mes.slice(5,7)-1][0].toUpperCase()+M[+m.mes.slice(5,7)-1].slice(1)+' até agora</dt><dd>'+R(m.venda)+'</dd></div><div><dt>Projeção do mês</dt><dd>'+R(m.proj)+' <span class="tc">'+P(m.proj_pct)+' da meta</span></dd></div>':'<div><dt>Projeção do mês</dt><dd>'+P(m.proj_pct)+' da meta</dd></div>')
-    +(atual&&D.hoje_pessoas?'<div><dt>Para bater a meta de hoje</dt><dd>cerca de '+D.hoje_pessoas+' pessoas</dd></div>':'')+'</dl></div><div><h2>Cada dia contra a meta</h2>'
-    +dias.map(function(x){var tit=ds(x.d)+(x.clima?', '+x.clima:'')+(x.tk_pct?', ticket '+tk(x.tk_pct):'');return '<div class="dia" title="'+esc(tit)+'"><span>'+ds(x.d)+'</span><span class="tr">'+(x.pct!=null?'<i style="width:'+Math.min(100,x.pct/mx*100)+'%"></i>':'')+(x.pct!=null||x.meta||!so?'<b style="left:'+100/mx*100+'%"></b>':'')+'</span><span>'+(x.pct!=null?(so?R(x.venda):P(x.pct)):(so&&x.venda!=null)?R(x.venda):x.d>=D.hoje?'<small>'+(x.d===D.hoje?'hoje':'a seguir')+'</small>':'<small>sem dado</small>')+(x.pessoas?' <small>· '+x.pessoas+'</small>':'')+'</span></div>';}).join('')
-    +'<p class="q" style="margin-top:8px">A linha branca é a meta do dia. O número menor é de pessoas.</p></div></section><div class="g">';
+    +(atual&&w.hoje_pessoas?'<div><dt>Para bater a meta de hoje</dt><dd>cerca de '+w.hoje_pessoas+' pessoas</dd></div>':'')+'</dl></div><div><h2>Cada dia contra a meta</h2>'
+    +dias.map(function(x){var tit=ds(x.d)+(x.clima?', '+x.clima:'')+(x.ticket?', ticket '+R(x.ticket,2):'')+(x.pessoas_pct?', movimento '+tk(x.pessoas_pct):'')+(x.evento_nome?', evento: '+x.evento_nome:'');return '<div class="dia" title="'+esc(tit)+'"><span>'+ds(x.d)+'</span><span class="tr">'+(x.pct!=null?'<i class="'+(x.ev_pct?'ev':'')+'" style="width:'+Math.min(100,x.pct/mx*100)+'%"></i>':'')+(x.pct!=null||x.meta||!so?'<b style="left:'+100/mx*100+'%"></b>':'')+'</span><span>'+(x.pct!=null?(so?R(x.venda):P(x.pct)):(so&&x.venda!=null)?R(x.venda):x.d>=D.hoje?'<small>'+(x.d===D.hoje?'hoje':'a seguir')+'</small>':'<small>sem dado</small>')+(x.ticket?' <small>· '+R(x.ticket)+'</small>':'')+'</span></div>';}).join('')
+    +'<p class="q" style="margin-top:8px">A linha branca é a meta do dia. O número menor é o ticket médio.'+(w.tem_evento?' Barra listrada: dia com evento somado'+(so?' ('+esc(w.dias.filter(function(x){return x.evento;}).map(function(x){return ds(x.d)+', '+R(x.evento)+(x.evento_nome?', '+x.evento_nome:'');}).join('; '))+')':'')+'.':'')+(w.pax_falta?' Falta preencher o Pax de '+w.pax_falta+' na planilha METAS.':'')+'</p></div></section><div class="g">';
   var at=D.atencao.slice();
   if(av){var ab=av.filter(function(r){return !r.ok&&r.n<=3&&r.d>=mais(D.hoje,-60);});if(ab.length)at.unshift({t:ab.length===1?'1 avaliação de nota baixa sem resposta':ab.length+' avaliações de nota baixa sem resposta',s:'Google, últimos 60 dias. A mais antiga é de '+cu(ab[ab.length-1].d),tom:'r',url:'/'});}
   at.sort(function(a,b){return (a.tom==='r'?0:1)-(b.tom==='r'?0:1);});
@@ -107,7 +112,7 @@ function desenhar(){
   H+=S('d','Cancelamentos da semana',(tot?'<div class="n"><div><strong>'+tot+'</strong>itens cancelados</div></div>':'')+ul(D.cancelamentos.map(function(x){return li(x.motivo,x.itens,'<b>'+N(x.qtd)+'</b>');}),'Nenhum cancelamento registrado.'),'Bitbar. Os motivos são agrupados pelo que foi escrito no caixa.');
   var est=c.categorias.filter(function(x){return x.pct>x.meta;}).slice(0,4);
   H+=S('d','Custo da mercadoria no mês','<div class="n"><div><strong>'+P(c.total,1)+'</strong>da venda projetada, meta de '+P(c.meta,1)+'</div>'+(so?'<div><strong>'+R(+c.v_fornecedores+ +c.v_central)+'</strong>comprado</div>':'')+'</div>'
-    +ul([li('Fornecedores',so?R(c.v_fornecedores):'','<b>'+P(c.fornecedores||0,1)+'</b>'),li('Pedidos à Central',so?R(c.v_central):'','<b>'+P(c.central||0,1)+'</b>')].concat(est.map(function(x){return li(x.nome+' acima da meta','Meta de '+P(x.meta,1),p('r',P(x.pct,1)));})),''),'A tela Compras/CMV soma só os fornecedores; aqui os pedidos à Central entram também.');
+    +ul([li('Fornecedores',so?R(c.v_fornecedores):'','<b>'+P(c.fornecedores||0,1)+'</b>'),li('Pedidos à Central',so?R(c.v_central):'','<b>'+P(c.central||0,1)+'</b>')].concat(est.map(function(x){return li(x.nome+' acima da meta','Meta de '+P(x.meta,1),p('r',P(x.pct,1)));})),''),'Notas de fornecedor mais Pedidos à Central, pelo preço da Central.');
   var pr=D.produtos,lp=function(l){return ul((l||[]).map(function(x){return li(x.nome.charAt(0).toUpperCase()+x.nome.slice(1),so&&x.valor!=null?R(x.valor):'','<b>'+N(x.qtd)+'</b>');}),'Sem dados.');};
   H+=S('d','Mais vendidos da semana','<div class="two"><div><h3>Comida</h3>'+lp(pr.comida)+'</div><div><h3>Bebida</h3>'+lp(pr.bebida)+'</div></div>','Bitbar, em quantidade');
   if(av){var u=av.filter(function(r){return r.d>=D.seg&&r.d<=D.dom;}),t=av.filter(function(r){return r.d>=mais(D.hoje,-30);}),me=t.length?t.reduce(function(a,r){return a+r.n;},0)/t.length:null;
@@ -121,14 +126,23 @@ function desenhar(){
 async function carregar(quieto){
   var n=++seq;
   try{var r=await buscar();if(n!==seq||!r)return;
-    if(r.erro){$('p').innerHTML='<div class="av r">Seu login ainda não tem acesso ao painel. Fale com a Mahara ou a Bianca.</div>';$('ant').disabled=$('seg').disabled=true;return;}
+    if(r.erro){$('p').innerHTML='<div class="av r">Seu login'+(PU?' do portal':'')+' ainda não tem acesso ao painel. Fale com a Mahara ou a Bianca.</div>';$('ant').disabled=$('seg').disabled=true;return;}
     D=r;desenhar();
   }catch(e){if(n===seq&&!(quieto&&D))$('p').innerHTML='<div class="av r">Não consegui carregar o painel: '+esc(e.message||e)+' <button class="ic" onclick="location.reload()" style="padding:0 12px">Tentar de novo</button></div>';}
 }
 $('ant').onclick=function(){if(!D)return;dia=mais(D.seg,-7);carregar();};
 $('seg').onclick=function(){if(!D)return;var d=mais(D.seg,7);dia=mais(d,6)>=mais(D.hoje,-1)?null:d;carregar();};
-lolaGate({papeis:['admin','financeiro','gerente','operacional'],titulo:'Painel do Lola'}).then(function(){carregar();avaliacoes();
-  setInterval(function(){if(!document.hidden)carregar(true);},300000);document.addEventListener('visibilitychange',function(){if(!document.hidden)carregar(true);});});
+function iniciar(){carregar();avaliacoes();
+  setInterval(function(){if(!document.hidden)carregar(true);},300000);document.addEventListener('visibilitychange',function(){if(!document.hidden)carregar(true);});}
+(async function(){
+  /* 1) login do administrativo já aberto  2) sessão do portal (Lucas, Luana, Intelecta…)  3) tela de login */
+  var s=null,u=null;try{s=await lolaEnsure();}catch(e){}
+  try{u=JSON.parse(localStorage.getItem('lola_session')||'null');}catch(e){}
+  if(!(s&&s.papel)&&u&&u.id&&u.role!=='admin')PU=u.id;
+  if(PU){iniciar();return;}
+  lolaGate({papeis:['admin','financeiro','gerente','operacional'],titulo:'Painel do Lola'}).then(iniciar);
+  var g=document.querySelector('#lolaGate .gb');if(g&&!u){var a=document.createElement('a');a.className='lk';a.href='/';a.textContent='É líder? Entre no portal com seu nome e senha e volte aqui';g.appendChild(a);}
+})();
 })();
 </script>
 </body>

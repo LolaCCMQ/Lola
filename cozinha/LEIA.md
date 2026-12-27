@@ -76,3 +76,7 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
   (igual ao `index-cmc-teste.html`, que fica como cópia de teste). Colaboradores (não sócias)
   veem só percentuais: meta de CMC, CMC projetado, CMC até hoje, % do orçamento usado (geral e
   por categoria) e CMC real por semana — nenhum valor de faturamento, meta ou orçamento em R$.
+- **27/12/2026** — **Compras/CMV com os Pedidos à Central** (em TESTE: `cozinha/index-cmc-teste.html`; oficial não mudou).
+  Pedido da Mahara: o custo da mercadoria inclui a Central, que não tem nota nem pagamento. `_cmvBusca` junta
+  `compras_cmv` + `lola_pedidos` do CCMQ (prontos ou recebidos) na categoria `cmv__central`. Ao aprovar: levar
+  `_cmvBusca` e as 4 trocas (em `_cmvLoad`, `_cmvLoadSemanas`, `_cmvGrpTable`, `_cmvDetalhe`) para `index.html`.
