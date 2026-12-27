@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Painel · Lola CCMQ</title>
+<!-- Painel do Lola (27/12/2026). Os dados vêm prontos da função painel_lola, que decide pelo login o que cada
+     pessoa recebe. NÃO buscar valores em R$ por outro caminho aqui: isso furaria a separação sócias x líderes. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--vinho:#A82A2A;--fundo:#7E1E1F;--creme:#FBF7F1;--linha:#ECE3D9;--ink:#2A1A17;--txt:#5A463E;--ok:#1F6B40;--at:#8A4B00}
+*{box-sizing:border-box;margin:0;min-width:0}body{font:15px/1.5 Manrope,sans-serif;background:var(--creme);color:var(--ink)}
+.pv{background:#2A1A17;color:#fff;font-size:.84rem;padding:9px 16px}main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+h1,h2,.big{font-family:Fraunces,serif;font-weight:600;line-height:1.15}h1{font-size:1.7rem;color:var(--fundo)}h2{font-size:1.1rem;margin-bottom:12px}
+.topo{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:16px}.topo p,.q{color:var(--txt);font-size:.84rem}
+.sel{display:flex;gap:4px;background:#F0E7DD;border-radius:12px;padding:4px}.sel button,.uni button{font:inherit;font-weight:700;font-size:.9rem;border:0;background:none;color:var(--txt);border-radius:9px;padding:10px 16px;min-height:44px;cursor:pointer}.sel .on{background:#fff;color:var(--fundo);box-shadow:0 1px 3px #2a1a1726}
+button:focus-visible{outline:2px solid var(--vinho);outline-offset:2px}
+section{background:#fff;border:1px solid var(--linha);border-radius:16px;padding:18px}
+.hero{background:var(--fundo);color:#fff;border:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-bottom:14px}.hero h2{color:#fff}.hero .q{color:#F3DAD5}.big{font-size:2.7rem;margin:2px 0}
+.hero dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}.hero dt{font-size:.82rem;color:#F3DAD5}.hero dd{margin:0;font-weight:700;font-size:1.12rem}
+.dia{display:grid;grid-template-columns:62px 1fr 92px;gap:10px;align-items:center;font-size:.86rem;height:31px}.tr{position:relative;height:14px;background:#ffffff1f;border-radius:4px}.tr i{position:absolute;inset:0 auto 0 0;background:#F3C9C4;border-radius:0 4px 4px 0}.tr b{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff}.dia span:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}.a{grid-column:span 7}.b{grid-column:span 5}.c{grid-column:span 4}.d{grid-column:span 6}
+ul{list-style:none;padding:0}li{display:flex;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid #F3ECE4;font-size:.92rem}li:first-child{border-top:0}li>span:first-child{flex:1}li b{font-variant-numeric:tabular-nums;white-space:nowrap}li small{display:block;color:var(--txt);font-size:.8rem}
+.p{flex:none;font-size:.76rem;font-weight:700;border-radius:7px;padding:3px 8px;white-space:nowrap}.p.r{background:#F9E1DE;color:#7E1E1F}.p.m{background:#FDF0DC;color:var(--at)}.p.v{background:#E6F3EA;color:var(--ok)}
+.n{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:10px}.n div{font-size:.84rem;color:var(--txt)}.n strong{display:block;font-family:Fraunces,serif;font-weight:600;font-size:1.6rem;color:var(--ink);line-height:1.2}
+.f{color:var(--txt);font-size:.78rem;margin-top:12px}.so{background:#FAF1EF}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr);gap:20px}.a,.b,.c,.d{grid-column:1/-1}.sel{width:100%}.sel button{flex:1}.big{font-size:2.3rem}}
+
+.pv{display:none}.nav{display:flex;align-items:center;gap:6px;color:var(--txt);font-size:.88rem;margin-top:4px}.nav button,.ic{background:#fff;border:1px solid var(--linha);border-radius:10px;min-width:40px;min-height:40px;font:inherit;font-size:1.05rem;color:var(--fundo);cursor:pointer}.nav button:disabled{opacity:.35;cursor:default}
+.volta{color:var(--txt);text-decoration:none;font-weight:600;font-size:.86rem;display:inline-block;padding:6px 0}
+li a{color:inherit;text-decoration:none;display:flex;gap:10px;flex:1;align-items:baseline}li a>span:first-child{flex:1}li a:hover span:first-child{color:var(--vinho)}
+.av{background:#FDF0DC;color:#6B3D00;border-radius:12px;padding:11px 14px;margin-bottom:12px;font-size:.88rem}.av.r{background:#F9E1DE;color:#7E1E1F}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.two h3{font-size:.86rem;color:var(--txt);margin-bottom:2px}.vz{color:var(--txt);font-size:.9rem}
+.dia small{font-weight:500;color:#F3DAD5}.dia{grid-template-columns:72px 1fr 128px}.dia span{white-space:nowrap}.tc{font-size:.8rem;color:#F3DAD5}
+#carr{padding:60px 0;text-align:center;color:var(--txt)}
+@media(max-width:820px){.dia{grid-template-columns:70px 1fr 104px;gap:8px}}
+@media(max-width:420px){.two{gap:12px}}
+@media print{.sel,.nav button,.volta,.ic{display:none}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a class="volta" href="/">‹ Portal</a>
+<div class="topo"><div><h1>Painel do Lola CCMQ</h1><div class="nav"><button id="ant" aria-label="Semana anterior">‹</button><span id="per"></span><button id="seg" aria-label="Próxima semana">›</button></div></div>
+<div id="modo"></div></div>
+<div id="p"><div id="carr">Carregando…</div></div>
+</main>
+<script src="/adm/auth.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i);},D=null,dia=null,lider=false,av=null,seq=0;
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+var R=function(n,c){return n==null?'—':'R$ '+(+n).toLocaleString('pt-BR',{minimumFractionDigits:c||0,maximumFractionDigits:c||0});};
+var P=function(n,c){return n==null?'—':(+n).toLocaleString('pt-BR',{maximumFractionDigits:c||0})+'%';};
+var N=function(n){return n==null?'—':(+n).toLocaleString('pt-BR');};
+var W=['dom','seg','ter','qua','qui','sex','sáb'],M=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+var dt=function(s){var a=s.split('-');return new Date(+a[0],a[1]-1,+a[2],12);},cu=function(s){return s.slice(8,10)+'/'+s.slice(5,7);},ds=function(s){return W[dt(s).getDay()]+' '+cu(s);};
+var iso=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');},mais=function(s,n){var d=dt(s);d.setDate(d.getDate()+n);return iso(d);};
+var p=function(c,t){return '<span class="p '+c+'">'+t+'</span>';};
+function li(t,s,d,u){var h='<span>'+esc(t)+(s?'<small>'+esc(s)+'</small>':'')+'</span>'+(d||'');return '<li>'+(u&&u[0]==='/'?'<a href="'+esc(u)+'">'+h+'</a>':h)+'</li>';}
+function S(c,t,b,f){return '<section class="'+c+'"><h2>'+t+'</h2>'+b+(f?'<p class="f">'+f+'</p>':'')+'</section>';}
+function ul(l,v){return l.length?'<ul>'+l.join('')+'</ul>':'<p class="vz">'+v+'</p>';}
+/* ticket contra a média do mesmo dia da semana */
+function tk(n){return n==null?'':n>=103?(n-100)+'% acima':n<=97?(100-n)+'% abaixo':'na média';}
+
+async function buscar(){
+  var s=await lolaEnsure();if(!s){location.reload();return;}
+  var r=await fetch(SB_URL+'/rest/v1/rpc/painel_lola',{method:'POST',headers:lolaHeaders(),body:JSON.stringify({p_dia:dia,p_como_lider:lider})});
+  if(!r.ok)throw new Error('O banco respondeu '+r.status);return await r.json();
+}
+/* avaliações: mesma fonte e mesma chave da tela Avaliações do portal */
+function csv(t){var rs=[],r=[],c='',q=false;for(var i=0;i<t.length;i++){var h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){c+='"';i++;}else q=false;}else c+=h;}else if(h==='"')q=true;else if(h===','){r.push(c);c='';}else if(h==='\n'){r.push(c);rs.push(r);r=[];c='';}else if(h!=='\r')c+=h;}if(c!==''||r.length){r.push(c);rs.push(r);}return rs;}
+function chave(s){var h=0;for(var i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;return 'r'+(h>>>0);}
+async function avaliacoes(){
+  try{
+    var G=function(q){return fetch(SB_URL+'/rest/v1/'+q,{headers:lolaHeaders()}).then(function(r){return r.json();});};
+    var c=await G('lola_config?select=value&key=eq.avaliacoes_csv');if(!c[0])return;
+    var x=await Promise.all([fetch(c[0].value,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text();}),G('avaliacoes_respostas?select=review_key,respondido&respondido=eq.true')]);
+    var l=csv(x[0]),h=l[0].map(function(s){return s.toLowerCase();}),K=function(n){return h.findIndex(function(s){return s.indexOf(n)>=0;});},a=K('autor'),d=K('data'),n=K('nota'),m=K('coment'),ok={};x[1].forEach(function(r){ok[r.review_key]=1;});
+    av=l.slice(1).filter(function(r){return r[d];}).map(function(r){var q=r[d].split('/');return {d:q.length===3?q[2]+'-'+q[1].padStart(2,'0')+'-'+q[0].padStart(2,'0'):'',n:parseFloat(String(r[n]).replace(',','.')),t:r[m]||'',ok:!!ok[chave((r[a]||'')+'|'+(r[d]||'')+'|'+(r[m]||''))]};}).filter(function(r){return r.d&&!isNaN(r.n);}).sort(function(a,b){return a.d<b.d?1:-1;});
+  }catch(e){av=null;}
+  if(D)desenhar();
+}
+function desenhar(){
+  var so=D.nivel==='socia',w=D.semana,m=D.mes,c=D.cmc,atual=D.dom>=D.hoje||(D.vendas_ate>=D.seg&&D.vendas_ate<=D.dom&&mais(D.dom,1)===D.hoje),H='';
+  $('per').textContent=cu(D.seg)+' a '+cu(D.dom);$('seg').disabled=mais(D.dom,1)>=D.hoje&&atual||D.dom>=D.hoje;
+  $('modo').innerHTML=D.pode_alternar?'<div class="sel" role="group" aria-label="Versão"><button class="'+(so?'on':'')+'" data-l="0">Sócias</button><button class="'+(so?'':'on')+'" data-l="1">Como os líderes veem</button></div>':'';
+  if(atual&&D.vendas_ate&&D.vendas_ate<mais(D.hoje,-1)){var falta=w.dias.some(function(x){return x.d>D.vendas_ate&&x.d<D.hoje&&(x.meta==null||x.meta>0)&&x.pct==null&&dt(x.d).getDay()!==1;});if(falta)H+='<div class="av">As vendas estão atualizadas só até '+ds(D.vendas_ate)+'.</div>';}
+  if(so&&m.divergencias&&m.divergencias.length)H+='<div class="av r">A planilha METAS e o Bitbar não batem: '+m.divergencias.map(function(x){return ds(x.d)+', planilha '+R(x.planilha)+' e Bitbar '+R(x.bitbar);}).join('; ')+'. O painel está usando a planilha, e isso muda o mês e a projeção.</div>';
+  var mx=Math.max(130,Math.max.apply(null,w.dias.map(function(x){return x.pct||0;}))),dias=w.dias.filter(function(x){return x.pct!=null||x.pessoas||x.d>=D.hoje||x.meta;});
+  H+='<section class="hero"><div><h2>'+(atual?'Semana até '+ds(D.vendas_ate||D.seg):'Semana fechada')+'</h2><div class="big">'+(so?R(w.venda):P(w.pct)+' da meta')+'</div><p class="q">'+(so?P(w.pct)+' da meta de '+R(w.meta)+' para estes dias':'Só os dias que já têm venda')+'</p><dl>'
+    +(so?'<div><dt>Ticket médio, com serviço</dt><dd>'+R(w.ticket,2)+' <span class="tc">'+tk(w.tk_pct)+'</span></dd></div>':'<div><dt>Ticket médio</dt><dd>'+(tk(w.tk_pct)||'—')+(w.tk_pct>=103||w.tk_pct<=97?' da média':'')+'</dd></div>')
+    +'<div><dt>Pessoas, pelo Bitbar</dt><dd>'+N(w.pessoas)+'</dd></div>'
+    +(so?'<div><dt>'+M[+m.mes.slice(5,7)-1][0].toUpperCase()+M[+m.mes.slice(5,7)-1].slice(1)+' até agora</dt><dd>'+R(m.venda)+'</dd></div><div><dt>Projeção do mês</dt><dd>'+R(m.proj)+' <span class="tc">'+P(m.proj_pct)+' da meta</span></dd></div>':'<div><dt>Projeção do mês</dt><dd>'+P(m.proj_pct)+' da meta</dd></div>')
+    +(atual&&D.hoje_pessoas?'<div><dt>Para bater a meta de hoje</dt><dd>cerca de '+D.hoje_pessoas+' pessoas</dd></div>':'')+'</dl></div><div><h2>Cada dia contra a meta</h2>'
+    +dias.map(function(x){var tit=ds(x.d)+(x.clima?', '+x.clima:'')+(x.tk_pct?', ticket '+tk(x.tk_pct):'');return '<div class="dia" title="'+esc(tit)+'"><span>'+ds(x.d)+'</span><span class="tr">'+(x.pct!=null?'<i style="width:'+Math.min(100,x.pct/mx*100)+'%"></i>':'')+(x.pct!=null||x.meta||!so?'<b style="left:'+100/mx*100+'%"></b>':'')+'</span><span>'+(x.pct!=null?(so?R(x.venda):P(x.pct)):(so&&x.venda!=null)?R(x.venda):x.d>=D.hoje?'<small>'+(x.d===D.hoje?'hoje':'a seguir')+'</small>':'<small>sem dado</small>')+(x.pessoas?' <small>· '+x.pessoas+'</small>':'')+'</span></div>';}).join('')
+    +'<p class="q" style="margin-top:8px">A linha branca é a meta do dia. O número menor é de pessoas.</p></div></section><div class="g">';
+  var at=D.atencao.slice();
+  if(av){var ab=av.filter(function(r){return !r.ok&&r.n<=3&&r.d>=mais(D.hoje,-60);});if(ab.length)at.unshift({t:ab.length===1?'1 avaliação de nota baixa sem resposta':ab.length+' avaliações de nota baixa sem resposta',s:'Google, últimos 60 dias. A mais antiga é de '+cu(ab[ab.length-1].d),tom:'r',url:'/'});}
+  at.sort(function(a,b){return (a.tom==='r'?0:1)-(b.tom==='r'?0:1);});
+  if(atual)H+=S('a','Precisa de atenção',ul(at.map(function(x){return li(x.t,x.s,p(x.tom,x.tom==='r'?'resolver':'conferir'),x.url);}),'Nada fora do normal.'),'Situação de agora. Toque na linha para abrir.')
+    +S('b','Próximas 3 semanas',ul(D.proximos.map(function(x){return li(x.t||'(sem nome)',x.s+(x.conf?'':(x.s?', ':'')+'falta confirmar'),x.conf?'<b>'+ds(x.d)+'</b>':p('m',ds(x.d)),x.url);}),'Nada marcado.'),'Eventos e Agenda');
+  var tot=D.cancelamentos.reduce(function(a,x){return a+ +x.qtd;},0);
+  H+=S('d','Cancelamentos da semana',(tot?'<div class="n"><div><strong>'+tot+'</strong>itens cancelados</div></div>':'')+ul(D.cancelamentos.map(function(x){return li(x.motivo,x.itens,'<b>'+N(x.qtd)+'</b>');}),'Nenhum cancelamento registrado.'),'Bitbar. Os motivos são agrupados pelo que foi escrito no caixa.');
+  var est=c.categorias.filter(function(x){return x.pct>x.meta;}).slice(0,4);
+  H+=S('d','Custo da mercadoria no mês','<div class="n"><div><strong>'+P(c.total,1)+'</strong>da venda projetada, meta de '+P(c.meta,1)+'</div>'+(so?'<div><strong>'+R(+c.v_fornecedores+ +c.v_central)+'</strong>comprado</div>':'')+'</div>'
+    +ul([li('Fornecedores',so?R(c.v_fornecedores):'','<b>'+P(c.fornecedores||0,1)+'</b>'),li('Pedidos à Central',so?R(c.v_central):'','<b>'+P(c.central||0,1)+'</b>')].concat(est.map(function(x){return li(x.nome+' acima da meta','Meta de '+P(x.meta,1),p('r',P(x.pct,1)));})),''),'A tela Compras/CMV soma só os fornecedores; aqui os pedidos à Central entram também.');
+  var pr=D.produtos,lp=function(l){return ul((l||[]).map(function(x){return li(x.nome.charAt(0).toUpperCase()+x.nome.slice(1),so&&x.valor!=null?R(x.valor):'','<b>'+N(x.qtd)+'</b>');}),'Sem dados.');};
+  H+=S('d','Mais vendidos da semana','<div class="two"><div><h3>Comida</h3>'+lp(pr.comida)+'</div><div><h3>Bebida</h3>'+lp(pr.bebida)+'</div></div>','Bitbar, em quantidade');
+  if(av){var u=av.filter(function(r){return r.d>=D.seg&&r.d<=D.dom;}),t=av.filter(function(r){return r.d>=mais(D.hoje,-30);}),me=t.length?t.reduce(function(a,r){return a+r.n;},0)/t.length:null;
+    H+=S('d','Clientes no Google','<div class="n"><div><strong>'+(me?me.toFixed(1).replace('.',','):'—')+'</strong>média de 30 dias</div><div><strong>'+u.length+'</strong>nesta semana</div></div>'+ul(u.filter(function(r){return r.t;}).slice(0,3).map(function(r){return li(r.t.length>140?r.t.slice(0,137)+'…':r.t,cu(r.d)+(r.ok?', respondida':', sem resposta'),p(r.n>=4?'v':'r',r.n));}),'Nenhum comentário nesta semana.'),'Avaliações do portal');}
+  if(atual)H+=S('d','Assuntos por setor',ul(D.setores.slice(0,8).map(function(x){return li(x.setor,x.atrasados?x.atrasados+(x.atrasados===1?' atrasado':' atrasados'):'em dia','<b>'+x.n+' na vez</b>','/reunioes/');}),'Nenhum assunto aberto.'),'Reuniões e Tarefas');
+  var de=D.descartes;if(de&&de.motivos)H+=S('d','Descartes de '+M[+de.mes.slice(5,7)-1],ul(de.motivos.map(function(x){return li(x.motivo.charAt(0).toUpperCase()+x.motivo.slice(1),'','<b>'+x.qtd+(x.qtd===1?' item':' itens')+(so?' · '+R(x.valor):'')+'</b>');}),''),'Último mês com registro'+(so?'. Nem todo item tem valor lançado.':''));
+  H+='</div><p class="f">Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Vendas entram na manhã seguinte; tarefas, eventos e manutenções, na hora.</p>';
+  $('p').innerHTML=H;
+  document.querySelectorAll('[data-l]').forEach(function(b){b.onclick=function(){lider=b.dataset.l==='1';carregar();};});
+}
+async function carregar(quieto){
+  var n=++seq;
+  try{var r=await buscar();if(n!==seq||!r)return;
+    if(r.erro){$('p').innerHTML='<div class="av r">Seu login ainda não tem acesso ao painel. Fale com a Mahara ou a Bianca.</div>';$('ant').disabled=$('seg').disabled=true;return;}
+    D=r;desenhar();
+  }catch(e){if(n===seq&&!(quieto&&D))$('p').innerHTML='<div class="av r">Não consegui carregar o painel: '+esc(e.message||e)+' <button class="ic" onclick="location.reload()" style="padding:0 12px">Tentar de novo</button></div>';}
+}
+$('ant').onclick=function(){if(!D)return;dia=mais(D.seg,-7);carregar();};
+$('seg').onclick=function(){if(!D)return;var d=mais(D.seg,7);dia=mais(d,6)>=mais(D.hoje,-1)?null:d;carregar();};
+lolaGate({papeis:['admin','financeiro','gerente','operacional'],titulo:'Painel do Lola'}).then(function(){carregar();avaliacoes();
+  setInterval(function(){if(!document.hidden)carregar(true);},300000);document.addEventListener('visibilitychange',function(){if(!document.hidden)carregar(true);});});
+})();
+</script>
+</body>
+</html>
