@@ -47,3 +47,12 @@ o mesmo card nos dois lugares. Mudar nome ou significado de campo aqui **quebra 
 - 28/12/2026 — **Teste da versão nova com a equipe** (pedido da Mahara): `reunioes/versao.js` nas duas páginas. Na atual aparece
   "Experimentar"; na nova, o guia "Como funciona", "Deixar sugestão" (vira pauta) e "Voltar para a atual". A escolha fica no aparelho.
   `/reunioes/?open=`, `?view=` e `?novo=` seguem valendo nas duas. Ao aprovar: `index-teste.html` vira `index.html` e `versao.js` sai.
+
+## Ata e ficha (28/12/2026)
+
+- **Ata** = a reunião inteira (`lola_reunioes`, `conteudo.itens`, um item por assunto, na ordem em que foi tratado).
+- **Ficha** = um assunto (`lola_assuntos`), com do que se trata, o que foi decidido, o que fazer (`lola_assunto_etapas`), responsável e linha do tempo. `origem_url` leva de volta à ata.
+- Ao encerrar, cada assunto novo cria uma ficha; assunto que já tinha ficha só é atualizado; "Falar na próxima" volta para a pauta.
+- A reunião seguinte do mesmo tipo começa pelas fichas ainda abertas.
+- Reunião aberta no formato antigo é convertida ao abrir (`norma`). Texto antigo com vários assuntos: botão "Separar em fichas"; o texto original fica guardado.
+- O texto da ata não leva `@Nome`, porque o caminho antigo criaria tarefas repetidas.

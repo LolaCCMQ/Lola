@@ -242,25 +242,24 @@ function naMesa(n){ /* o que a própria agenda leva para a reunião */
 function verPautas(box){
   var n=S.reuniao,pr=proximaReuniao(n),l=pautasDe(n),mesa=naMesa(n),velho=document.getElementById('plNova'),txt=S.rasc!=null?S.rasc:(velho?velho.value:'');S.rasc=null;
   if(ASSUNTOS.emReuniao(box))return;
-  var H=topo('Reuniões','Qualquer pessoa pode deixar uma pauta. Ela fica guardada até ser tratada.');
+  var H=topo('Reuniões e atas','A ata guarda a reunião inteira. Cada assunto dela vira uma ficha.');
   H+='<div class="pl-chips">'+REUNIOES.map(function(r,i){var c=pautasDe(r).length;return '<button class="pl-chip'+(r===n?' on':'')+'" onclick="plReu('+i+')">'+r+(c?' <b>'+c+'</b>':'')+'</button>';}).join('')+'</div>';
   H+='<div class="pl-caixa"><div class="pl-reu"><div><strong>Reunião '+esc(n)+'</strong><span class="pl-det">'+(pr?comDia(pr.data)+(pr.hora?', '+pr.hora:'')+' ('+quando(pr.data)+')':'Próxima data ainda não marcada')+'</span></div><button class="btn btn-ghost btn-sm" onclick="plMarcar()">'+(pr?'Mudar data':'Marcar data')+'</button></div>';
-  H+='<div class="pl-nova"><input id="plNova" value="'+esc(txt)+'" placeholder="O que precisa entrar na próxima reunião?" maxlength="400" onkeydown="if(event.key===\'Enter\')plAddPauta()"><button class="btn btn-primary btn-sm" onclick="plAddPauta()">Deixar pauta</button></div>';
+  H+='<div class="pl-sub" style="margin-top:16px">Para a próxima reunião</div><div class="pl-nova"><input id="plNova" value="'+esc(txt)+'" placeholder="Que assunto precisa entrar?" aria-label="Assunto para a próxima reunião" maxlength="400" onkeydown="if(event.key===\'Enter\')plAddPauta()"><button class="btn btn-primary btn-sm" onclick="plAddPauta()">Deixar assunto</button></div>';
   if(l.length)H+='<div class="pl-pautas">'+l.map(function(p){return '<div class="pl-pauta"><input type="checkbox" id="pp'+p.id+'" '+(S.fora[p.id]?'':'checked')+' onchange="plFora(\''+p.id+'\',this.checked)"><label for="pp'+p.id+'">'+esc(p.texto)+'<small>'+esc(p.autor||'Sem nome')+', '+curta(iso(new Date(p.created_at)))+'</small></label><button onclick="plXPauta(\''+p.id+'\')" aria-label="Tirar da pauta">'+ic('ph-x')+'</button></div>';}).join('')+'</div>';
-  else H+=vazio('Nenhuma pauta ainda. Escreva a primeira ali em cima.');
+  else H+=vazio('Nenhum assunto guardado. Qualquer pessoa pode deixar um, a qualquer dia.');
   if(mesa.length)H+='<div class="pl-sub" style="margin-top:16px">Entram sozinhos: próximos 14 dias e atrasados</div><ul class="pl-ul">'+mesa.map(function(i){return '<li>'+ic(TIPOS[i.k][1])+' '+esc(i.t)+' <span>'+comDia(i.d)+(i.d<hoje()?', atrasado':'')+'</span></li>';}).join('')+'</ul>';
-  H+='<div class="pl-inicio"><button class="btn btn-primary" style="width:auto" onclick="plIniciar()">Começar a reunião</button><span>Confere os combinados e trata as pautas marcadas. As desmarcadas ficam para a próxima.</span></div>';
+  H+='<div class="pl-inicio"><button class="btn btn-primary" style="width:auto" onclick="plIniciar()">Começar a reunião</button><span>Abre a ata com os assuntos marcados e as fichas que ficaram abertas da última.</span></div>';
   H+='</div>';
-  var tr=S.pt.filter(function(p){return p.reuniao===n&&p.status==='tratada';}).slice(-8).reverse();
-  if(tr.length)H+='<h3 class="pl-mes">Tratadas há pouco</h3><ul class="pl-ul pl-trat">'+tr.map(function(p){return '<li>'+esc(p.texto)+(p.assunto_id?' <button onclick="abrirFicha('+(+p.assunto_id)+')">ver ata</button>':'')+' <button onclick="plVolta(\''+p.id+'\')">devolver à pauta</button></li>';}).join('')+'</ul>';
+  H+=ASSUNTOS.atasDe(n);
   box.innerHTML=H;
 }
 window.plReu=function(i){S.reuniao=REUNIOES[i];render();};
 window.plFora=function(id,on){if(on)delete S.fora[id];else S.fora[id]=1;};
 window.plMarcar=function(){var p=proximaReuniao(S.reuniao);if(p)plData(p.id);else plData(null,{tipo:'reuniao',titulo:S.reuniao,preparos:[]});};
-window.plAddPauta=async function(){var t=val('plNova');if(!t){toast('Escreva a pauta.');return;}
-  if(await gravar(sb.from('lola_pautas').insert({reuniao:S.reuniao,texto:t,autor:autor(),status:'aberta'}),'Pauta guardada')){S.rasc='';await recarregar();var i=document.getElementById('plNova');if(i)i.focus();}};
-window.plXPauta=async function(id){if(!confirm('Tirar esta pauta da lista?'))return;if(await gravar(sb.from('lola_pautas').update({status:'arquivada'}).eq('id',id),'Pauta retirada'))recarregar();};
+window.plAddPauta=async function(){var t=val('plNova');if(!t){toast('Escreva o assunto.');return;}
+  if(await gravar(sb.from('lola_pautas').insert({reuniao:S.reuniao,texto:t,autor:autor(),status:'aberta'}),'Assunto guardado')){S.rasc='';await recarregar();var i=document.getElementById('plNova');if(i)i.focus();}};
+window.plXPauta=async function(id){if(!confirm('Tirar este assunto da lista?'))return;if(await gravar(sb.from('lola_pautas').update({status:'arquivada'}).eq('id',id),'Assunto retirado'))recarregar();};
 window.plVolta=async function(id){if(await gravar(sb.from('lola_pautas').update({status:'aberta',assunto_id:null}).eq('id',id),'De volta à pauta'))recarregar();};
 window.plIniciar=function(){asIniciarReuniao(S.reuniao);};
 
@@ -332,8 +331,8 @@ var TELAS={eventos:verEventos,agenda:verAgenda,pautas:verPautas,apoio:verApoio};
 window.PLANEJAMENTO={
   tem:function(v){return !!TELAS[v];},
   tela:function(v,f){TELAS[v]=f;},
-  h:{S:S,iso:iso,hoje:hoje,mais:mais,falta:falta,curta:curta,comDia:comDia,quando:quando,ic:ic,val:val,jsn:jsn,pl:pl,link:link,autor:autor,campo:campo,opcoes:opcoes,abrir:abrir,gravar:gravar,ler:ler,topo:topo,vazio:vazio,chips:chips,recarregar:recarregar,carregar:carregar,pautasDe:pautasDe,naMesa:naMesa,subirFoto:subirFoto,extras:[]},
-  botoes:function(){return [['assuntos','ph-path','Assuntos','#7E1E1F'],['pautas','ph-users-three','Reuniões','#2C5AA0'],['agenda','ph-calendar-dots','Agenda','#9A6B1E'],['eventos','ph-confetti','Eventos','#A82A2A'],['apoio','ph-handshake','Apoiadores','#1F6B40']].filter(function(b){return TELAS[b[0]];}).map(function(b){return {v:b[0],ic:b[1],lb:b[2],cor:b[3]};});},
+  h:{S:S,iso:iso,hoje:hoje,mais:mais,falta:falta,curta:curta,comDia:comDia,quando:quando,ic:ic,val:val,jsn:jsn,pl:pl,link:link,autor:autor,campo:campo,opcoes:opcoes,abrir:abrir,gravar:gravar,ler:ler,topo:topo,vazio:vazio,chips:chips,recarregar:recarregar,carregar:carregar,pautasDe:pautasDe,naMesa:naMesa,subirFoto:subirFoto,reunioes:REUNIOES,extras:[]},
+  botoes:function(){return [['pautas','ph-users-three','Reuniões e atas','#2C5AA0'],['assuntos','ph-path','Fichas','#7E1E1F'],['agenda','ph-calendar-dots','Agenda','#9A6B1E'],['eventos','ph-confetti','Eventos','#A82A2A'],['apoio','ph-handshake','Apoiadores','#1F6B40']].filter(function(b){return TELAS[b[0]];}).map(function(b){return {v:b[0],ic:b[1],lb:b[2],cor:b[3]};});},
   render:function(box){
     document.getElementById('count').textContent='';
     if(!S.ok){box.innerHTML='<div class="empty">Carregando…</div>';carregar().then(function(){if(TELAS[VIEW])render();});return;}
