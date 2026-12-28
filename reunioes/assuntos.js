@@ -522,5 +522,5 @@ P.pronto();
 /* no celular o menu é uma faixa só: mostra o botão da tela aberta */
 var barra=renderFreqBar;window.renderFreqBar=function(){barra();var b=document.getElementById('freqbar'),o=b&&b.querySelector('.on');if(o&&b.scrollWidth>b.clientWidth)b.scrollLeft=o.offsetLeft-b.offsetLeft-14;};
 /* sem link específico, a ferramenta abre nos assuntos */
-if(VIEW==='lista'&&!location.search)setView('assuntos');
+if(VIEW==='lista'&&!H.link0())setView('assuntos');
 })();

@@ -366,7 +366,7 @@ header{position:static}
   .rl-mini{font-size:.72rem;color:#8a7d74}
   .rl-btn{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700;padding:7px 12px;border-radius:10px;border:1.5px solid var(--vinho-muted);background:var(--vinho-pale);color:var(--vinho);cursor:pointer;margin-top:8px}
 </style>
-<script src="/reunioes/versao.js?v=20261228e"></script>
+<script src="/reunioes/guia.js?v=20261228f"></script>
 </head>
 <body>
 <header>
@@ -376,6 +376,7 @@ header{position:static}
 <h1 class="hdr-title">Reuniões &amp; Tarefas</h1>
 <div class="hdr-count" id="hdrCount"></div>
 </div>
+<button class="hdr-ajuda" id="vsGuia" type="button" aria-label="Como funciona"><i class="ph-duotone ph-question"></i><span>Como funciona</span></button>
 <button class="hdr-ic" onclick="hdrBusca()" title="Buscar"><i class="ph-duotone ph-magnifying-glass"></i></button>
 <button class="hdr-ic" onclick="abrirMovimentacoes()" title="Movimentações recentes"><i class="ph-duotone ph-bell"></i><span class="hdr-badge" id="hdrBadge" style="display:none">0</span></button>
 </div>
@@ -662,7 +663,7 @@ popFiltros(); render();
 function applyUrlFilters(){
 try{
 var p=new URLSearchParams(location.search);
-if(p.get('novo')==='1'){setTimeout(function(){try{setQTipo(true);openNovo();}catch(e){}},250);}
+if(p.get('novo')==='1'){setTimeout(function(){try{if(window.asNovo){setView('assuntos');asNovo();}else{setQTipo(true);openNovo();}}catch(e){}},250);}
 var _pcat=p.get('cat');if(_pcat){var fc=document.getElementById('fcat');if(fc){fc.value=_pcat;if(fc.value!==_pcat){var o=document.createElement('option');o.value=_pcat;o.textContent=_pcat;fc.appendChild(o);fc.value=_pcat;}changed=true;}}
 if(p.get('view')==='minhas'){setTimeout(function(){try{setView('minhas');}catch(e){}},200);}
 var op=p.get("open"); if(op){ setTimeout(function(){ try{ if(typeof focar==="function") focar(op); }catch(e){} },200); return; }
@@ -934,7 +935,7 @@ function renderPlanilhaView(lst,box){
   var info='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap"><div style="font-size:.75rem;color:#8A7A72">'+data.length+' de '+lst.length+' registro(s)</div>'+(nF?'<button class="btn btn-ghost btn-sm" onclick="plLimparFiltros()">✕ Limpar filtros ('+nF+')</button>':'')+'</div>';
   box.innerHTML=info+'<div class="pl-wrap"><table class="pl-grid">'+head+'<tbody>'+(data.length?body:'<tr><td colspan="7" style="padding:16px;text-align:center;color:#8A7A72">Nada com esses filtros.</td></tr>')+'</tbody></table></div>';
 }
-function setView(v){VIEW=v;Array.prototype.forEach.call(document.querySelectorAll('.viewtoggle .vt'),function(b){b.classList.toggle('on',b.getAttribute('data-v')===v);});try{document.body.classList.toggle('mode-reuniao',v==='reuniao');document.body.classList.toggle('mode-intelecta',v==='intelecta');}catch(e){}try{updateViewStars();}catch(e){}render();}
+function setView(v){if(v==='minhas'&&window.ASSUNTOS)v='assuntos';VIEW=v;Array.prototype.forEach.call(document.querySelectorAll('.viewtoggle .vt'),function(b){b.classList.toggle('on',b.getAttribute('data-v')===v);});try{document.body.classList.toggle('mode-reuniao',v==='reuniao');document.body.classList.toggle('mode-intelecta',v==='intelecta');document.body.classList.toggle('mode-plan',!!(window.PLANEJAMENTO&&PLANEJAMENTO.tem(v)));}catch(e){}try{updateViewStars();}catch(e){}render();}
 function renderMapaView(lst,box){
 if(!lst.length){box.innerHTML='<div class="empty">Nenhum registro com esse filtro.</div>';return;}
 var inSet={}; lst.forEach(function(f){inSet[f.id]=f;});
@@ -1135,7 +1136,7 @@ var __bcCounts={},__blocosAll=[];
 async function carregarBlocoCounts(){try{var r=await sb.from('lola_blocos_itens').select('id,assunto,tipo,texto,feito');__blocosAll=r.data||[];__bcCounts={};__blocosAll.forEach(function(i){var c=__bcCounts[i.assunto]=__bcCounts[i.assunto]||{notas:0,itens:0,feitos:0};if(i.tipo==='nota')c.notas++;else{c.itens++;if(i.feito)c.feitos++;}});renderFreqBar();try{render();}catch(e){}}catch(e){}}
 function renderFreqBar(){
 var el=document.getElementById('freqbar');if(!el)return;
-var secs=[{v:'reuniao',ic:'ph-chart-bar',lb:'Reunião de Líderes',cor:'#7E1E1F'},{v:'intelecta',ic:'ph-lock-key',lb:'Reuniões Intelecta',cor:'#6B4FA8'}];
+var secs=(window.PLANEJAMENTO?PLANEJAMENTO.botoes():[]).concat([{v:'intelecta',ic:'ph-lock-key',lb:'Reuniões Intelecta',cor:'#6B4FA8'}]);
 var secHtml=secs.map(function(s){return '<div class="freq seclink'+(VIEW===s.v?' on':'')+'" style="--fc:'+s.cor+'" onclick="setView(\''+s.v+'\')"><i class="ph-duotone '+s.ic+'"></i><b>'+s.lb+'</b></div>';}).join('');
 el.innerHTML=secHtml+BLOCOS.map(function(b){
 var c=__bcCounts[b.a]||{notas:0,itens:0,feitos:0};
@@ -1376,6 +1377,7 @@ lst=lst.slice().sort(function(a,b){ var ra=_rank(a),rb=_rank(b); if(ra!==rb) ret
 var _ab=lst.filter(function(c){return c.eh_tarefa&&!c.concluido;}).length;
 document.getElementById('count').textContent=lst.length+' registro(s)'+(_ab?(' · '+_ab+' tarefa(s) a fazer'):'');
 var box=document.getElementById('lista');
+if(window.PLANEJAMENTO&&PLANEJAMENTO.tem(VIEW)){PLANEJAMENTO.render(box);return;}
 if(VIEW==='reuniao'){renderReuniaoView(box);return;}
 if(VIEW==='intelecta'){renderIntelectaView(box);return;}
 if(VIEW==='minhas'){renderMinhasView(box);return;}
@@ -1702,5 +1704,7 @@ document.getElementById('ov').addEventListener('click',function(e){if(e.target==
 setTimeout(function(){try{var n=meuNome();if(n)localStorage.setItem('reg_quem_sou',n);}catch(e){}},1200);
 initQuick(); bindMentions('qDesc','qDescMenu','qDescHint'); carregarBlocoCounts(); load().then(function(){try{applyUrlFilters();}catch(e){} try{initViewFav();}catch(e){} try{updateMovBadge();}catch(e){}});
 </script>
+<script src="/reunioes/planejamento.js?v=20261228f"></script>
+<script src="/reunioes/assuntos.js?v=20261228f"></script>
 </body>
 </html>

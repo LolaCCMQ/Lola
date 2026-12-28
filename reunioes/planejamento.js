@@ -331,7 +331,7 @@ var TELAS={eventos:verEventos,agenda:verAgenda,pautas:verPautas,apoio:verApoio};
 window.PLANEJAMENTO={
   tem:function(v){return !!TELAS[v];},
   tela:function(v,f){TELAS[v]=f;},
-  h:{S:S,iso:iso,hoje:hoje,mais:mais,falta:falta,curta:curta,comDia:comDia,quando:quando,ic:ic,val:val,jsn:jsn,pl:pl,link:link,autor:autor,campo:campo,opcoes:opcoes,abrir:abrir,gravar:gravar,ler:ler,topo:topo,vazio:vazio,chips:chips,recarregar:recarregar,carregar:carregar,pautasDe:pautasDe,naMesa:naMesa,subirFoto:subirFoto,reunioes:REUNIOES,extras:[]},
+  h:{S:S,iso:iso,hoje:hoje,mais:mais,falta:falta,curta:curta,comDia:comDia,quando:quando,ic:ic,val:val,jsn:jsn,pl:pl,link:link,autor:autor,campo:campo,opcoes:opcoes,abrir:abrir,gravar:gravar,ler:ler,topo:topo,vazio:vazio,chips:chips,recarregar:recarregar,carregar:carregar,pautasDe:pautasDe,naMesa:naMesa,subirFoto:subirFoto,reunioes:REUNIOES,link0:function(){var p=new URLSearchParams(location.search);['v','t'].forEach(function(k){p.delete(k);});return p.toString();},extras:[]},
   botoes:function(){return [['pautas','ph-users-three','Reuniões e atas','#2C5AA0'],['assuntos','ph-path','Fichas','#7E1E1F'],['agenda','ph-calendar-dots','Agenda','#9A6B1E'],['eventos','ph-confetti','Eventos','#A82A2A'],['apoio','ph-handshake','Apoiadores','#1F6B40']].filter(function(b){return TELAS[b[0]];}).map(function(b){return {v:b[0],ic:b[1],lb:b[2],cor:b[3]};});},
   render:function(box){
     document.getElementById('count').textContent='';

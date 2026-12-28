@@ -1,7 +1,7 @@
 # Reuniões e Tarefas
 
 **Endereço:** https://equipelola.net/reunioes/
-**Arquivo:** `reunioes/index.html` (115 KB)
+**Arquivos:** `reunioes/index.html`, `planejamento.js` (reuniões, agenda, eventos, apoiadores), `assuntos.js` (atas e fichas), `guia.js` (botão "Como funciona")
 **Abre pelo portal:** menu → Reuniões & Tarefas (iframe `/reunioes/`)
 
 ## Parâmetros que ele aceita na URL
@@ -27,7 +27,8 @@ o mesmo card nos dois lugares. Mudar nome ou significado de campo aqui **quebra 
   que aqui importa muito (é como o sino e a Central abrem um registro específico).
   Não apagar e não virar cópia do app.
 - Nada de caminho relativo pra fora. Caminho absoluto da raiz: `/_comum/...`, `/central/`.
-- O app é **autossuficiente**: não carrega nenhuma imagem, css ou js local.
+- Ao mudar um dos três `.js`, trocar o `?v=` deles no `index.html`, senão o aparelho usa a cópia antiga.
+- `?v=` e `?t=` são só contra cópia antiga: o app os ignora e abre nas Fichas.
 - ⚠️ Este app é uma das exceções da regra dos 980px (junto com Atendimento e Eventos) —
   ver `REGRAS-GERAIS.md`, seção de padrão visual.
 
@@ -44,9 +45,8 @@ o mesmo card nos dois lugares. Mudar nome ou significado de campo aqui **quebra 
   - **Reunião guiada**: confere combinados, trata pautas e gera a ata. O rascunho fica em `lola_reunioes`.
   - Google Agenda: `supabase/functions/agenda-lola/index.ts` (instruções no topo). Sem ela, a tela segue funcionando.
   - Não gravar valores do contrato de apoiador nessas tabelas: a chave pública do portal lê tudo.
-- 28/12/2026 — **Teste da versão nova com a equipe** (pedido da Mahara): `reunioes/versao.js` nas duas páginas. Na atual aparece
-  "Experimentar"; na nova, o guia "Como funciona", "Deixar sugestão" (vira pauta) e "Voltar para a atual". A escolha fica no aparelho.
-  `/reunioes/?open=`, `?view=` e `?novo=` seguem valendo nas duas. Ao aprovar: `index-teste.html` vira `index.html` e `versao.js` sai.
+- 28/12/2026 — **Versão nova virou a oficial** (pedido da Mahara). `index-teste.html` é só redirect. `versao.js` saiu; o guia ficou em `guia.js`.
+  Para voltar atrás: `git checkout d4f4dc1 -- reunioes/index.html reunioes/versao.js` (a versão anterior lê os mesmos dados).
 
 ## Ata e ficha (28/12/2026)
 
