@@ -44,3 +44,6 @@ o mesmo card nos dois lugares. Mudar nome ou significado de campo aqui **quebra 
   - **Reunião guiada**: confere combinados, trata pautas e gera a ata. O rascunho fica em `lola_reunioes`.
   - Google Agenda: `supabase/functions/agenda-lola/index.ts` (instruções no topo). Sem ela, a tela segue funcionando.
   - Não gravar valores do contrato de apoiador nessas tabelas: a chave pública do portal lê tudo.
+- 28/12/2026 — **Teste da versão nova com a equipe** (pedido da Mahara): `reunioes/versao.js` nas duas páginas. Na atual aparece
+  "Experimentar"; na nova, o guia "Como funciona", "Deixar sugestão" (vira pauta) e "Voltar para a atual". A escolha fica no aparelho.
+  `/reunioes/?open=`, `?view=` e `?novo=` seguem valendo nas duas. Ao aprovar: `index-teste.html` vira `index.html` e `versao.js` sai.
