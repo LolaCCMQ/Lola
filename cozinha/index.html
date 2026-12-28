@@ -6931,7 +6931,7 @@ async function _cmvComprasBody(c){
   if(!_cmv.mes){ const d=new Date(); _cmv.mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); } /* 18/12 (Mahara): abre no mês corrente — o controle de CMC é pra acompanhar o mês em andamento */
   c.innerHTML='';
   const note=div(null,null,{style:'background:var(--rf);border:1px solid var(--rb);border-radius:12px;padding:11px 14px;margin-bottom:12px;font-size:12.5px;color:var(--ts);line-height:1.5'});
-  note.innerHTML='<i class="ph-duotone ph-chart-line-up" style="color:var(--v)"></i> Tudo que foi <b>comprado</b> no período, somado por <b>insumo</b> e agrupado pelo <b>plano de contas</b>. Vem das notas fiscais (Financeiro). Toque num insumo pra ver cada compra.';
+  note.innerHTML='<i class="ph-duotone ph-chart-line-up" style="color:var(--v)"></i> Tudo que foi <b>comprado</b> no período, somado por <b>insumo</b> e agrupado pelo <b>plano de contas</b>. Vem das notas fiscais (Financeiro) e dos Pedidos à Central. Toque num insumo pra ver cada compra.';
   c.appendChild(note);
 
   const ctr=div(null,null,{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px'});
@@ -7157,6 +7157,33 @@ function _cmvBuildSub(){
     w.appendChild(de); w.appendChild(at);
   }
 }
+/* 27/12 (Mahara): o custo da mercadoria inclui os PEDIDOS À CENTRAL. Eles não têm nota nem pagamento, então
+   entram aqui como linhas da categoria Central (cmv__central). Mesma regra do Painel do Lola: pedidos do CCMQ
+   prontos na Central ou recebidos; o valor é o total do pedido (se os itens somarem diferente, é proporcional). */
+async function _cmvBusca(desde,ate){
+  const r=await Promise.all([
+    db('rpc/compras_cmv','POST',{p_unit:'ccmq',p_desde:desde,p_ate:ate}),
+    db('lola_pedidos','GET',null,'?select=id,numero_pedido,data_pedido,status,central_status,valor_total&unidade=eq.ccmq&data_pedido=gte.'+desde+'&data_pedido=lte.'+ate)
+  ]);
+  const peds=(r[1]||[]).filter(function(p){ return ['cancelado','rascunho'].indexOf(p.status)<0 && (p.central_status==='pronto'||/^recebido/.test(p.status||'')); });
+  const rows=(r[0]||[]).filter(function(x){ return x.plano_id!=='cmv__central'; });
+  if(!peds.length) return rows;
+  const its=await db('lola_pedidos_itens','GET',null,'?select=pedido_id,nome_item,quantidade,unidade,subtotal&pedido_id=in.('+peds.map(function(p){return p.id;}).join(',')+')');
+  const por={};
+  peds.forEach(function(p){
+    const l=(its||[]).filter(function(i){return i.pedido_id===p.id;}), soma=l.reduce(function(a,i){return a+(+i.subtotal||0);},0), tot=+p.valor_total||0;
+    const f=soma>0?tot/soma:0;
+    if(!(soma>0)&&tot) l.push({nome_item:'Pedido sem itens',quantidade:1,unidade:'un',subtotal:0,_v:tot});
+    l.forEach(function(i){
+      const k=i.nome_item+'|'+(i.unidade||''), v=i._v||(+i.subtotal||0)*f, q=(+i.quantidade||0)*(soma>0?f:1);
+      const x=por[k]||(por[k]={plano_id:'cmv__central',plano_label:'Central',insumo_id:null,insumo_nome:String(i.nome_item||'').replace(/^PP /,''),mapeado:true,central:true,qtd:0,unidade:i.unidade,valor:0,n_compras:0,peds:{}});
+      const d=x.peds[p.id]||(x.peds[p.id]={n:p.numero_pedido,data:p.data_pedido,ok:/^recebido/.test(p.status||''),q:0,v:0});
+      if(!d.q&&!d.v) x.n_compras++;
+      x.qtd+=q; x.valor+=v; d.q+=q; d.v+=v;
+    });
+  });
+  return rows.concat(Object.keys(por).map(function(k){return por[k];}).sort(function(a,b){return b.valor-a.valor;}));
+}
 async function _cmvLoad(){
   const res=document.getElementById('cmvRes'); if(!res)return;
   res.innerHTML='<div class="spin"></div>';
@@ -7164,7 +7191,7 @@ async function _cmvLoad(){
   if(_cmv.gran==='semanas'){ return _cmvLoadSemanas(res); }
   const r=_cmvRange();
   let rows=[];
-  try{ rows=await db('rpc/compras_cmv','POST',{p_unit:'ccmq',p_desde:r[0],p_ate:r[1]}); }
+  try{ rows=await _cmvBusca(r[0],r[1]); }
   catch(e){ res.innerHTML='<div class="note">Erro ao carregar: '+_enEsc(e.message)+'</div>'; return; }
   _cmv.data=rows;
   _cmvRender(res,rows,r[0],r[1]);
@@ -7383,7 +7410,7 @@ function _cmvGrpTable(g,res,desde,ate,semPlano){
     tb.appendChild(tr);
   });
   tbl.appendChild(tb);
-  tbl.querySelectorAll('.cmv-cat').forEach(function(b){ b.addEventListener('click',function(ev){ ev.stopPropagation(); _cmvClassify(g.rows[+b.getAttribute('data-ci')]); }); });
+  tbl.querySelectorAll('.cmv-cat').forEach(function(b){ if(g.rows[+b.getAttribute('data-ci')].central){ b.remove(); return; } b.addEventListener('click',function(ev){ ev.stopPropagation(); _cmvClassify(g.rows[+b.getAttribute('data-ci')]); }); });
   return tbl;
 }
 
@@ -7572,7 +7599,7 @@ async function _cmvLoadSemanas(res){
     ['24–'+ld, m+'-24', m+'-'+pad(ld)]
   ];
   let results;
-  try{ results=await Promise.all(ranges.map(function(rg){ return db('rpc/compras_cmv','POST',{p_unit:'ccmq',p_desde:rg[1],p_ate:rg[2]}); })); }
+  try{ results=await Promise.all(ranges.map(function(rg){ return _cmvBusca(rg[1],rg[2]); })); }
   catch(e){ res.innerHTML='<div class="note">Erro ao carregar: '+_enEsc(e.message)+'</div>'; return; }
   _cmv.data=results[0];
   _cmv.sem={
@@ -7713,6 +7740,7 @@ async function _cmvDetalhe(tr,x,desde,ate){
   const det=el('tr'); const td=el('td',null,null,{colspan:5,style:'padding:0 15px 10px'});
   td.innerHTML='<div style="font-size:12px;color:var(--ts);padding:6px 0">Carregando compras…</div>';
   det.appendChild(td); tr.parentNode.insertBefore(det,tr.nextSibling); tr._det=det;
+  if(x.central){ td.innerHTML='<div style="background:#FAF6F0;border-radius:10px;padding:8px 11px;font-size:12px;line-height:1.7">'+Object.keys(x.peds).map(function(k){const d=x.peds[k];return DBR(d.data)+' · Pedido à Central nº '+_enEsc(d.n)+' · '+N(d.q,d.q%1===0?0:2)+' '+_enEsc(x.unidade||'')+' · <b>'+R(d.v)+'</b>'+(d.ok?'':' <span style="color:#9A6B1E">recebimento não confirmado</span>');}).join('<br>')+'</div>'; return; }
   let rows=[];
   try{ rows=await db('rpc/compras_cmv_detalhe','POST',{p_unit:'ccmq',p_desde:desde,p_ate:ate,p_insumo:(x.mapeado?x.insumo_id:null),p_desc:(x.mapeado?null:(x.item_desc||''))}); }
   catch(e){ td.innerHTML='<div style="color:#b5302e;font-size:12px">Erro: '+_enEsc(e.message)+'</div>'; return; }

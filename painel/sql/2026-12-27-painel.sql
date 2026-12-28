@@ -1,6 +1,7 @@
 -- Painel do Lola (27/12/2026) · só leitura do que já existe. Cria 2 tabelas de acesso e 3 funções.
 -- Quem decide o que cada pessoa recebe são ESTAS funções: o faturamento nunca sai do banco para quem é líder.
--- Líder vê o ticket médio em R$ (Mahara, 27/12), por isso NÃO vê o número de pessoas: ticket x pessoas = faturamento.
+-- Líder vê ticket médio em R$ e número de pessoas (decisão da Mahara, 28/12, ciente de que dá para calcular a venda).
+-- Não recebe venda, meta, projeção nem compras em R$.
 -- Desfazer: drop function public.painel_lola(date,boolean); drop function public.painel_lola_portal(uuid,date);
 --   drop function public.painel_lola_miolo(date,boolean,boolean,text); drop table public.lola_painel_acesso, public.lola_painel_portal;
 begin;
@@ -36,7 +37,7 @@ declare
   seg date; dom date; ref date; m1 date; m2 date;
   j_dias jsonb; j_mes jsonb; j_cmc jsonb; j_canc jsonb; j_prod jsonb; j_prox jsonb; j_set jsonb; j_desc jsonb; j_div jsonb;
   at jsonb := '[]'; x record; n int; t text; d date;
-  s_venda numeric; s_meta numeric; s_total numeric; s_pax numeric; s_ref numeric; s_tref numeric; s_ev numeric; pax_falta text; ult date; lido text;
+  s_venda numeric; s_meta numeric; s_total numeric; s_pax numeric; s_ref numeric; s_tref numeric; s_ev numeric; pax_falta text; ult date; lido_em timestamptz;
   mv numeric; mm numeric; resto numeric; proj numeric; pend text; g_forn numeric; g_cen numeric; pct_meta numeric; hoje_pes int;
 begin
   seg := date_trunc('week', least(coalesce(p_dia, hoje-1), hoje))::date; dom := seg+6;
@@ -62,8 +63,8 @@ begin
     where a.d between seg and dom or a.d = hoje group by a.d
   ), sem as (select dd.*, tk.r, tk.pm, case when dd.pax>0 and dd.salao>0 then dd.salao/dd.pax end tkt from dd left join tk on tk.d=dd.d where dd.d between seg and dom)
   select (select jsonb_agg(jsonb_build_object('d',s.d,'pct',round(100*s.venda/nullif(s.meta,0)),'ev_pct',case when s.venda is not null and s.ev>0 then round(100*s.ev/nullif(s.meta,0)) end,
-              'pessoas_pct',round(100*s.pax/nullif(s.pm,0)),'clima',s.clima,'canc',s.canc,'ticket',round(s.tkt,2),'tk_pct',round(100*s.tkt/nullif(s.r,0)))
-            || case when so then jsonb_build_object('venda',s.venda,'meta',s.meta,'pessoas',s.pax,'evento',case when s.ev>0 then s.ev end,'evento_nome',s.evn) else '{}' end order by s.d) from sem s),
+              'pessoas',s.pax,'pessoas_pct',round(100*s.pax/nullif(s.pm,0)),'clima',s.clima,'canc',s.canc,'ticket',round(s.tkt,2),'tk_pct',round(100*s.tkt/nullif(s.r,0)))
+            || case when so then jsonb_build_object('venda',s.venda,'meta',s.meta,'evento',case when s.ev>0 then s.ev end,'evento_nome',s.evn) else '{}' end order by s.d) from sem s),
     (select sum(venda) from sem), (select sum(meta) from sem where venda is not null and meta is not null), (select sum(ev) from sem where venda is not null),
     (select sum(salao) from sem where tkt is not null), (select sum(pax) from sem where tkt is not null), (select sum(r*pax) from sem where tkt is not null and r is not null), (select sum(salao) from sem where tkt is not null and r is not null),
     (select string_agg(to_char(sem.d,'DD/MM'),', ' order by sem.d) from sem where sem.d<hoje and venda>0 and pax is null),
@@ -85,12 +86,13 @@ begin
           else (select g.v from g where g.plano_id=k.plano_id) end v, k.plano_id='cmv__central' cen
         from lola_cmc_categoria k where k.ativo)
   select sum(v) filter (where not cen), sum(v) filter (where cen), sum(pct),
-    jsonb_agg(jsonb_build_object('nome',categoria,'pct',round(100*coalesce(v,0)/nullif(proj,0),1),'meta',round(100*pct,1)) || case when so then jsonb_build_object('valor',coalesce(v,0)) else '{}' end
-      order by coalesce(v,0)/nullif(proj,0)-pct desc)
+    jsonb_agg(jsonb_build_object('nome',categoria,'pct',round(100*coalesce(v,0)/nullif(proj,0),1),'meta',round(100*pct,1),'hoje',round(100*coalesce(v,0)/nullif(mv,0),1),'uso',round(100*coalesce(v,0)/nullif(proj*pct,0)),'zerado',coalesce(v,0)=0)
+        || case when so then jsonb_build_object('valor',coalesce(v,0),'saldo',proj*pct-coalesce(v,0)) else '{}' end
+      order by coalesce(v,0)=0, coalesce(v,0)/nullif(proj*pct,0) desc nulls last, categoria)
   into g_forn,g_cen,pct_meta,j_cmc from c;
   j_cmc := jsonb_build_object('fornecedores',round(100*g_forn/nullif(proj,0),1),'central',round(100*g_cen/nullif(proj,0),1),
-    'total',round(100*(coalesce(g_forn,0)+coalesce(g_cen,0))/nullif(proj,0),1),'ate_hoje',round(100*(coalesce(g_forn,0)+coalesce(g_cen,0))/nullif(mv,0),1),'meta',round(100*pct_meta,1),'categorias',j_cmc)
-    || case when so then jsonb_build_object('v_fornecedores',g_forn,'v_central',g_cen) else '{}' end;
+    'total',round(100*(coalesce(g_forn,0)+coalesce(g_cen,0))/nullif(proj,0),1),'ate_hoje',round(100*(coalesce(g_forn,0)+coalesce(g_cen,0))/nullif(mv,0),1),'meta',round(100*pct_meta,1),'uso',round(100*(coalesce(g_forn,0)+coalesce(g_cen,0))/nullif(proj*pct_meta,0)),'categorias',j_cmc)
+    || case when so then jsonb_build_object('v_fornecedores',g_forn,'v_central',g_cen,'saldo',proj*pct_meta-coalesce(g_forn,0)-coalesce(g_cen,0)) else '{}' end;
 
   /* cancelamentos: o Bitbar junta motivos com ";", então a quantidade é dividida entre eles */
   with b as (select p.id,p.produto,p.qtde_cancelada q,trim(z.m) m,count(*) over (partition by p.id) k from lola_bitbar_produtos p
@@ -130,6 +132,8 @@ begin
       if not exists (select 1 from lola_apoio_registros r where r.apoiador_id=x.id and r.tipo='relatorio' and not r.arquivado and r.mes=to_char(d,'YYYY-MM')) then
         at := at || jsonb_build_object('t','Relatório da '||x.nome,'s','Período até '||to_char(d,'DD/MM/YYYY')||', não marcado como enviado. Prazo: '||to_char(d+x.z,'DD/MM'),'tom',case when d+x.z<hoje then 'r' else 'm' end,'url','/reunioes/index-teste.html?view=apoio'); end if; end if;
   end loop;
+  select max((c.value::jsonb->>'lidoEm')::timestamptz) into lido_em from lola_config c where c.key ~ '^metas_dias:';
+  if lido_em < now()-interval '36 hours' then at := at || jsonb_build_object('t','Planilha METAS sem atualizar no portal','s','Última leitura em '||to_char(lido_em at time zone 'America/Sao_Paulo','DD/MM às HH24:MI')||'. Vendas, pessoas e CMC podem estar atrasados.','tom','r'); end if;
   select count(*) into n from lola_eventos where not arquivado and data between hoje and hoje+14 and status in ('pre','orcamento');
   if n>0 then at := at || jsonb_build_object('t',case when n=1 then '1 evento sem confirmação' else n||' eventos sem confirmação' end,'s','Acontecem nos próximos 14 dias','tom','m','url','/eventos/'); end if;
   select count(*) into n from lola_pedidos where unidade='ccmq' and data_pedido<hoje-2 and (status='pronto_entrega' or (status='solicitado' and central_status='pronto'));
@@ -144,8 +148,8 @@ begin
   from (select coalesce(nullif(z.motivo,''),'sem motivo') mot,count(*) c,coalesce(sum(z.valor),0) v from lola_descartes z where z.unidade='ccmq' and z.data>=d group by 1) w;
 
   return jsonb_build_object('nivel',case when so then 'socia' else 'lider' end,'pode_alternar',p_alterna,'nome',v_nome,'hoje',hoje,'seg',seg,'dom',dom,'vendas_ate',ult,
-    'semana',jsonb_build_object('pct',round(100*s_venda/nullif(s_meta,0)),'ticket',round(s_total/nullif(s_pax,0),2),'pax_falta',pax_falta,'tem_evento',coalesce(s_ev,0)>0,'tk_pct',round(100*s_tref/nullif(s_ref,0)),'dias',coalesce(j_dias,'[]'))
-      || case when so then jsonb_build_object('venda',s_venda,'meta',s_meta,'evento',s_ev,'pessoas',s_pax,'hoje_pessoas',hoje_pes) else '{}' end,
+    'semana',jsonb_build_object('pct',round(100*s_venda/nullif(s_meta,0)),'ticket',round(s_total/nullif(s_pax,0),2),'pessoas',s_pax,'hoje_pessoas',hoje_pes,'pax_falta',pax_falta,'tem_evento',coalesce(s_ev,0)>0,'tk_pct',round(100*s_tref/nullif(s_ref,0)),'dias',coalesce(j_dias,'[]'))
+      || case when so then jsonb_build_object('venda',s_venda,'meta',s_meta,'evento',s_ev) else '{}' end,
     'mes',j_mes,'cmc',j_cmc,'cancelamentos',coalesce(j_canc,'[]'),'produtos',coalesce(j_prod,'{}'),'proximos',coalesce(j_prox,'[]'),'setores',coalesce(j_set,'[]'),'atencao',at,'descartes',j_desc);
 end $fn$;
 revoke all on function public.painel_lola_miolo(date,boolean,boolean,text) from public, anon, authenticated;

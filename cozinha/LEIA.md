@@ -76,7 +76,9 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
   (igual ao `index-cmc-teste.html`, que fica como cópia de teste). Colaboradores (não sócias)
   veem só percentuais: meta de CMC, CMC projetado, CMC até hoje, % do orçamento usado (geral e
   por categoria) e CMC real por semana — nenhum valor de faturamento, meta ou orçamento em R$.
-- **27/12/2026** — **Compras/CMV com os Pedidos à Central** (em TESTE: `cozinha/index-cmc-teste.html`; oficial não mudou).
+- **27/12/2026** — **Compras/CMV com os Pedidos à Central** (teste em 27/12, **publicado no oficial em 28/12** com o ok da Mahara).
   Pedido da Mahara: o custo da mercadoria inclui a Central, que não tem nota nem pagamento. `_cmvBusca` junta
-  `compras_cmv` + `lola_pedidos` do CCMQ (prontos ou recebidos) na categoria `cmv__central`. Ao aprovar: levar
-  `_cmvBusca` e as 4 trocas (em `_cmvLoad`, `_cmvLoadSemanas`, `_cmvGrpTable`, `_cmvDetalhe`) para `index.html`.
+  `compras_cmv` + `lola_pedidos` do CCMQ (prontos ou recebidos) na categoria `cmv__central`. O valor é o do pedido.
+- **28/12/2026** — **Preço por unidade na sugestão de pedido**: `lola_sugestao_pedido` usava o custo do quilo para item
+  pedido em `un` cuja ficha rende em g/ml (milanesa: 56,25 em vez de 12,38). SQL em `cozinha/sql/2026-12-28-preco-por-unidade.sql`.
+  Em aberto: a sugestão usa o CUSTO da Central e o pedido feito à mão usa o PREÇO DE VENDA (custo / 0,7). Falta decidir um só.

@@ -3,7 +3,7 @@
   - login do `/adm` (Supabase Auth): função `painel_lola`, nível em `lola_painel_acesso` (`socia` ou `lider`);
   - login do portal (nome e senha, sessão `lola_session`): função `painel_lola_portal`, pessoas em `lola_painel_portal`.
     Por esta porta sai SEMPRE a versão dos líderes.
-- Líder vê % da meta e ticket médio em R$. NÃO vê faturamento nem número de pessoas (ticket x pessoas = faturamento).
+- Líder vê % da meta, ticket médio em R$ e número de pessoas (Mahara, 28/12). NÃO vê venda, meta, projeção nem compras em R$.
   Não buscar valores por outro caminho na página.
 - Incluir líder: `insert into lola_painel_portal(user_id,nome) select id,name from portal_users where name='Fulano';`
 - Venda, evento e pessoas vêm da planilha METAS (`metas_dias:AAAA-MM`, script `_comum/scripts/metas_sync.py`, colunas A a L).
