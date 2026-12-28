@@ -15,7 +15,7 @@ var MODELOS={
   'Data especial':[['Cozinha','Definir o menu especial',0],['Compras','Cotar e comprar os insumos',1],['Marketing','Fazer a divulgação',1],['RH','Fechar a escala da equipe',0]],
   'Item novo no cardápio':[['Cozinha','Testar e aprovar a receita',0],['Financeiro','Conferir custo e preço',1],['Marketing','Foto e texto',1],['Salão','Treinar a equipe',1]],
   'Conserto':[['Manutenções','Pedir orçamento',0],['Financeiro','Aprovar o pagamento',1],['Manutenções','Fazer o conserto',1]]};
-var A={et:[],hi:[],re:[],modo:'fila',quem:null,setor:SETORES[0],uni:'',busca:'',id:null,rasc:{},reu:null,at:[],ata:null,it:null,link:new URLSearchParams(location.search).get('ata')};
+var A={et:[],hi:[],re:[],modo:'fila',quem:null,setor:SETORES[0],uni:'',busca:'',id:null,rasc:{},suj:{},reu:null,at:[],ata:null,it:null,link:new URLSearchParams(location.search).get('ata')};
 window.__AS=A;
 
 /* ---------- leitura e regras ---------- */
@@ -59,8 +59,9 @@ function porTam(){return TEAM.slice().sort(function(a,b){return b.length-a.lengt
 function citados(t){var s=norm(t),o=[];if(s.indexOf('@')<0)return o;porTam().forEach(function(n){var d=s.replace(rxNome(n),'$1 ');if(d!==s){o.push(n);s=d;}});return o;}
 function men(t){return highlightMentions(esc(t||''));}
 /* título: tira quem foi marcado no fim; no meio da frase fica só o nome */
+function visivel(s){return String(s||'').replace(/[\u200B\u2060\uFEFF]/g,'');} /* o WhatsApp põe isso nas listas */
 function semArroba(s){
-  s=String(s||'').replace(/\s+/g,' ').trim();var mudou=true;
+  s=visivel(s).replace(/\s+/g,' ').trim();var mudou=true;
   while(mudou){mudou=false;porTam().some(function(n){var f='@'+norm(n).trim(),b=s.replace(/[\s,;:]+$/,'').replace(/\s+e$/i,'');
     if(b.length>f.length&&norm(b).length===b.length&&norm(b).slice(-f.length)===f&&/[\s,(]/.test(b.charAt(b.length-f.length-1))){s=b.slice(0,-f.length).replace(/\s+$/,'');return mudou=true;}});}
   return s.replace(/(^|[^A-Za-zÀ-ÿ0-9_.])@/g,'$1').replace(/[\s:,(-]+$/,'').trim();
@@ -280,7 +281,7 @@ function doTipo(t,e){var f=ass(e.assunto_id);if(t==='Central')return arr(f.unida
 function daReuniao(t){return abertos().sort(function(a,b){return a.id-b.id;}).filter(function(f){return String(f.origem||'').indexOf('Reunião '+t)===0||etapas(f.id).some(function(e){return !e.feita&&(e.reuniao===t||(naVez(e)&&e.prazo&&e.prazo<=H.hoje()&&doTipo(t,e)));});});}
 function item(txt,x){var t=String(txt||'').trim(),env=citados(t),lim=semArroba(t);return Object.assign({id:uid(),pauta:null,aid:null,ant:false,titulo:lim.slice(0,200),ctx:lim.length>200?lim:'',dec:'',dono:'',env:env,cit:env.slice(),ets:[],feitos:{},fim:'andamento'},x||{});}
 function itemDe(f){return item('',{aid:f.id,ant:true,titulo:titulo(f),ctx:f.conteudo||'',dono:f.dono||'',env:[]});}
-function linhas(t){return String(t||'').split(/\n+/).map(function(l){return l.replace(/^\s*(?:[-•*–]|\d+[.)])\s*/,'').trim();}).filter(function(l){return l.length>2;});}
+function linhas(t){return visivel(t).split(/\n+/).map(function(l){return l.replace(/^\s*(?:[-•*–]|\d+[.)])\s*/,'').trim();}).filter(function(l){return l.length>2;});}
 function eLista(f){return f&&f.eh_tarefa&&!f.concluido&&!etapas(f.id).length&&(String(f.conteudo||'').match(/^\s*(?:[-•*–]|\d+[.)])\s*\S/gm)||[]).length>=3;}
 /* reunião aberta antes desta versão: passa pautas e combinados para itens */
 function norma(c,t){
@@ -298,16 +299,40 @@ window.asIniciarReuniao=async function(t){
   }finally{A.criando=false;}
 };
 var tm=null;
-function guarda(){clearTimeout(tm);A.salvando=true;var r=A.reu;tm=setTimeout(async function(){await H.gravar(sb.from('lola_reunioes').update({conteudo:r.conteudo,updated_at:new Date().toISOString()}).eq('id',r.id));A.salvando=false;},700);}
+function guarda(){clearTimeout(tm);A.salvando=true;var r=A.reu;tm=setTimeout(function(){salva(r).then(function(){if(!tm)A.salvando=false;});tm=null;},700);}
+/* Mais de um aparelho na mesma ata: só grava por cima do que já leu. Se alguém gravou antes, junta assunto por assunto. */
+var vez=Promise.resolve();
+function base(r){r._b={};r.conteudo.itens.forEach(function(i){r._b[i.id]=1;});}
+function salva(r){return vez=vez.then(function(){return salvaJa(r);}).catch(function(){return false;});}
+async function salvaJa(r){
+  for(var n=0;n<4;n++){
+    var s=A.suj;A.suj={};var ids=r.conteudo.itens.map(function(i){return i.id;});
+    var q=sb.from('lola_reunioes').update({conteudo:r.conteudo,updated_at:new Date().toISOString()}).eq('id',r.id).eq('status','aberta');if(r.updated_at)q=q.eq('updated_at',r.updated_at);
+    var o=await H.gravar(q.select('updated_at'));
+    if(o&&o.data.length){r.updated_at=o.data[0].updated_at;r._b={};ids.forEach(function(x){r._b[x]=1;});return true;}
+    A.suj=Object.assign(s,A.suj);if(!o)return false;
+    var d=await H.gravar(sb.from('lola_reunioes').select('*').eq('id',r.id).single());if(!d)return false;
+    if(d.data.status!=='aberta'){toast('Esta reunião já foi encerrada em outro aparelho.');return false;}
+    junta(r,d.data);
+  }
+  return false;
+}
+function junta(r,rem){
+  var c=r.conteudo,m=rem.conteudo||{},b=r._b||{},loc={},ta={},l=[];c.itens.forEach(function(i){loc[i.id]=i;});
+  (m.itens||[]).forEach(function(x){ta[x.id]=1;var y=loc[x.id];if(y)l.push(A.suj[x.id]?y:x);else if(!b[x.id])l.push(x);});
+  c.itens.forEach(function(y){if(!ta[y.id]&&(!b[y.id]||A.suj[y.id]))l.push(y);});
+  c.itens=l;if(!A.suj._p)c.presentes=m.presentes||[];c.fora=Object.assign({},m.fora,c.fora);r.updated_at=rem.updated_at;base(r);
+  var f=document.activeElement;if(A.reu===r&&!(f&&f.closest&&f.closest('#lista')&&/^(TEXTAREA|INPUT|SELECT)$/.test(f.tagName))){var y=window.scrollY;render();window.scrollTo(0,y);}
+}
 function mexe(f){f(A.reu.conteudo);guarda();var y=window.scrollY;render();window.scrollTo(0,y);}
-function it(id){return A.reu.conteudo.itens.find(function(x){return x.id===id;});}
+function it(id){A.suj[id]=1;return A.reu.conteudo.itens.find(function(x){return x.id===id;});}
 var FIM={andamento:'Em andamento',resolvido:'Resolvido',proxima:'Falar na próxima'};
 
 /* ---------- a ata aberta, durante a reunião ---------- */
 function emReuniao(box){
   if(A.ata){var fe=A.at.find(function(x){return x.id===A.ata;});if(fe){A.reu=null;verAta(box,fe);return true;}A.ata=null;}
   var r=A.re.find(function(x){return x.tipo===S.reuniao&&x.status==='aberta';});if(!r){A.reu=null;return false;}A.reu=r;
-  var c=r.conteudo;if(norma(c,r.tipo))guarda();
+  var c=r.conteudo;if(norma(c,r.tipo)){r._b={};guarda();}if(!r._b)base(r);
   var ant=c.itens.filter(function(i){return i.ant;}),nov=c.itens.filter(function(i){return !i.ant;}),tem={};c.itens.forEach(function(i){if(i.pauta)tem[i.pauta]=1;});
   var cheg=H.pautasDe(r.tipo).filter(function(p){return !tem[p.id]&&!(c.fora||{})[p.id];}),velho=document.getElementById('itNovo'),txt=velho?velho.value:'';
   var h=H.topo('Ata: '+esc(r.tipo),H.comDia(r.data)+'. Uma pessoa escreve; tudo fica salvo sozinho.','<button class="btn btn-ghost btn-sm" onclick="asDescarta()">Cancelar reunião</button>');
@@ -347,11 +372,11 @@ window.asItM=function(id){mexe(function(){var i=it(id),u=i.ets[i.ets.length-1];i
 window.asItX=function(id,k){mexe(function(){it(id).ets.splice(k,1);});};
 window.asItP=function(id,k){mexe(function(){var e=it(id).env,p=e.indexOf(TEAM[k]);if(p>=0)e.splice(p,1);else e.push(TEAM[k]);});};
 window.asItF=function(id,v){mexe(function(){it(id).fim=v;});};
-window.asProx=function(id){var l=A.reu.conteudo.itens,n=l[l.indexOf(it(id))+1];A.it=n?n.id:null;render();if(n)rolar();else{var e=document.getElementById('itNovo');if(e)e.focus();}};
+window.asProx=function(id){var l=A.reu.conteudo.itens,n=l[l.findIndex(function(x){return x.id===id;})+1];A.it=n?n.id:null;render();if(n)rolar();else{var e=document.getElementById('itNovo');if(e)e.focus();}};
 window.asTiraItem=function(id){var i=it(id);if(!confirm(i.ant?'Tirar da ata de hoje? A ficha continua aberta.':i.pauta?'Tirar da ata de hoje? O assunto continua guardado para a próxima.':'Tirar este assunto da ata? O que foi anotado nele se perde.'))return;mexe(function(c){if(i.pauta){c.fora=c.fora||{};c.fora[i.pauta]=1;}c.itens=c.itens.filter(function(x){return x.id!==id;});});};
 window.asMaisItem=function(){var e=document.getElementById('itNovo'),l=linhas(e.value);if(!l.length){toast('Escreva o assunto.');return;}e.value='';mexe(function(c){l.forEach(function(t){c.itens.push(item(t));});});var n=document.getElementById('itNovo');if(n)n.focus({preventScroll:true});if(l.length>1)toast(l.length+' assuntos na ata');};
 window.asTraz=function(){mexe(function(c){var tem={};c.itens.forEach(function(i){if(i.pauta)tem[i.pauta]=1;});H.pautasDe(A.reu.tipo).forEach(function(p){if(!tem[p.id]&&!(c.fora||{})[p.id])c.itens.push(item(p.texto,{pauta:p.id}));});});};
-window.asPres=function(i){mexe(function(c){var t=TEAM[i],k=c.presentes.indexOf(t);if(k>=0)c.presentes.splice(k,1);else c.presentes.push(t);});};
+window.asPres=function(i){A.suj._p=1;mexe(function(c){var t=TEAM[i],k=c.presentes.indexOf(t);if(k>=0)c.presentes.splice(k,1);else c.presentes.push(t);});};
 window.asConf=function(id,e,v){mexe(function(){it(id).feitos[e]=v==='nao'?H.mais(H.hoje(),7):v||H.mais(H.hoje(),7);});};
 window.asDescarta=async function(){if(!confirm('Cancelar esta reunião? Os assuntos deixados antes continuam guardados, e o que foi anotado aqui se perde.'))return;clearTimeout(tm);A.salvando=false;if(await H.gravar(sb.from('lola_reunioes').update({status:'descartada'}).eq('id',A.reu.id),'Reunião cancelada'))H.recarregar();};
 
@@ -390,7 +415,7 @@ window.asEncerraReuniao=async function(){
   if(!c.itens.length){toast('A ata ainda não tem nenhum assunto.');return;}
   var sem=c.itens.filter(function(i){return !i.dono&&i.fim==='andamento';});
   if(!confirm((sem.length?H.pl(sem.length,'ficha está','fichas estão')+' sem responsável e vão aparecer como "A definir". ':'')+'Encerrar a reunião e gerar a ata?'))return;
-  b.disabled=true;b.textContent='Gerando a ata…';c.itens.forEach(limpa);clearTimeout(tm);A.salvando=false;var g=new Date().toISOString(),ok=true;
+  b.disabled=true;b.textContent='Gerando a ata…';clearTimeout(tm);tm=null;var jun=await salva(r);A.salvando=false;if(!jun){b.disabled=false;b.textContent='Encerrar e gerar a ata';await atual();return;}c.itens.forEach(limpa);var g=new Date().toISOString(),ok=true;
   try{
     /* fecha primeiro e só se ainda estiver aberta: dois aparelhos não encerram a mesma reunião */
     var q=await H.gravar(sb.from('lola_reunioes').update({status:'encerrada',conteudo:c,updated_at:g}).eq('id',r.id).eq('status','aberta').select('id'));
