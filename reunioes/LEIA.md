@@ -56,3 +56,4 @@ o mesmo card nos dois lugares. Mudar nome ou significado de campo aqui **quebra 
 - A reunião seguinte do mesmo tipo começa pelas fichas ainda abertas.
 - Reunião aberta no formato antigo é convertida ao abrir (`norma`). Texto antigo com vários assuntos: botão "Separar em fichas"; o texto original fica guardado.
 - O texto da ata não leva `@Nome`, porque o caminho antigo criaria tarefas repetidas.
+- `@` nos campos da ata, ficha, comentário e pauta abre a equipe (`portal_equipe`). Quem é marcado entra em `responsaveis` (participam) e vê a ficha em "Você participa", na fila. Título guarda só o texto, sem @.

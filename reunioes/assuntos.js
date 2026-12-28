@@ -51,6 +51,66 @@ function linha(i,extra){
 }
 function grupo(t,l,extra,vz){return l.length?'<h3 class="as-g">'+t+' <span>'+l.length+'</span></h3><div class="pl-lista">'+l.map(function(i){return linha(i,extra);}).join('')+'</div>':(vz?'<h3 class="as-g">'+t+'</h3>'+H.vazio(vz):'');}
 
+/* ===================== @ MARCA OS ENVOLVIDOS (28/12/2026) =====================
+   Em qualquer campo de texto da ata, da ficha, do comentário e da pauta: @ abre a equipe do portal.
+   Quem é marcado entra em "participam" da ficha. Só entra uma vez: se a pessoa for desmarcada, o texto não a traz de volta. */
+function rxNome(n){return new RegExp('(^|[^a-z0-9_@.])@'+norm(n).trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')+'(?![a-z0-9_])','g');}
+function porTam(){return TEAM.slice().sort(function(a,b){return b.length-a.length;});} /* "Bruna Intelecta" antes de "Bruna" */
+function citados(t){var s=norm(t),o=[];if(s.indexOf('@')<0)return o;porTam().forEach(function(n){var d=s.replace(rxNome(n),'$1 ');if(d!==s){o.push(n);s=d;}});return o;}
+function men(t){return highlightMentions(esc(t||''));}
+/* título: tira quem foi marcado no fim; no meio da frase fica só o nome */
+function semArroba(s){
+  s=String(s||'').replace(/\s+/g,' ').trim();var mudou=true;
+  while(mudou){mudou=false;porTam().some(function(n){var f='@'+norm(n).trim(),b=s.replace(/[\s,;:]+$/,'').replace(/\s+e$/i,'');
+    if(b.length>f.length&&norm(b).length===b.length&&norm(b).slice(-f.length)===f&&/[\s,(]/.test(b.charAt(b.length-f.length-1))){s=b.slice(0,-f.length).replace(/\s+$/,'');return mudou=true;}});}
+  return s.replace(/(^|[^A-Za-zÀ-ÿ0-9_.])@/g,'$1').replace(/[\s:,(-]+$/,'').trim();
+}
+function soma(l,nomes){nomes.forEach(function(n){if(n&&!l.some(function(x){return mesmo(x,n);}))l.push(n);});return l;}
+var CAMPO='#lista textarea,#lista input:not([type]),#lista input[type=text],#fp #nTit,#fp #nDesc,#fp #eTit,#fp #spTx,#fp .as-linha input:not([type])';
+var mu=null,mt=null,ml=[],ms=0,mi=-1;
+function mFecha(){if(mu)mu.classList.remove('show');mt=null;ml=[];}
+function mPoe(){
+  if(!mt||!mt.isConnected){mFecha();return;}
+  var r=mt.getBoundingClientRect(),vv=window.visualViewport,topo=vv?vv.offsetTop:0,fim=topo+(vv?vv.height:innerHeight),w=Math.min(Math.max(r.width,220),340),alt=Math.min(mu.scrollHeight,232),baixo=fim-r.bottom-10,cima=r.top-topo-10;
+  var emb=baixo>=Math.min(alt,150)||baixo>=cima;mu.style.maxHeight=Math.max(96,Math.min(232,emb?baixo:cima))+'px';mu.style.width=w+'px';mu.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  mu.style.top=(emb?r.bottom+4:Math.max(topo+4,r.top-4-Math.min(alt,cima)))+'px';
+}
+function mDesenha(){
+  if(!mu){mu=document.createElement('div');mu.className='as-menu';mu.setAttribute('role','listbox');mu.setAttribute('aria-label','Marcar pessoa');document.body.appendChild(mu);
+    mu.addEventListener('mousedown',function(e){e.preventDefault();var b=e.target.closest('[data-n]');if(b)mEscolhe(+b.dataset.n);});}
+  mu.innerHTML=ml.map(function(n,i){return '<div role="option" aria-selected="'+(i===ms)+'" class="'+(i===ms?'sel':'')+'" data-n="'+i+'">@'+esc(n)+'</div>';}).join('');mu.classList.add('show');mPoe();
+  var s=mu.querySelector('.sel');if(s)s.scrollIntoView({block:'nearest'});
+}
+function mVe(c){
+  var p=c.selectionStart,m=/(^|[^A-Za-zÀ-ÿ0-9_@.])@([A-Za-zÀ-ÿ0-9]*(?: [A-Za-zÀ-ÿ0-9]+)?)$/.exec(c.value.slice(0,p));if(!m){mFecha();return;}
+  var k=norm(m[2]),l=TEAM.filter(function(n){return norm(n).indexOf(k)===0;}).concat(k?TEAM.filter(function(n){return norm(n).indexOf(' '+k)>0;}):[]);
+  if(!l.length){mFecha();return;}mt=c;ml=l;ms=0;mi=p-m[2].length-1;mDesenha();
+}
+function mEscolhe(i){
+  var n=ml[i],c=mt;if(!n||!c)return;var p=c.selectionStart,pos=mi+n.length+2;c.value=c.value.slice(0,mi)+'@'+n+' '+c.value.slice(p).replace(/^ /,'');
+  mFecha();c.focus();c.setSelectionRange(pos,pos);c.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function acende(raiz,n){raiz.querySelectorAll('.pick .opt').forEach(function(o){if(o.textContent===n)o.classList.add('on');});}
+/* registra quem foi citado no campo, sem redesenhar a tela (o cursor fica onde está) */
+function marca(c){
+  var t=citados(c.value);if(!t.length)return;
+  var art=c.closest('.as-item[data-it]'),o=art&&A.reu?it(art.dataset.it):c.closest('#fp')&&document.getElementById('nTit')?A.nv:null;
+  if(o){o.cit=o.cit||[];var novos=t.filter(function(n){return o.cit.indexOf(n)<0;});if(novos.length){o.cit=o.cit.concat(novos);soma(o.env,novos);novos.forEach(function(n){acende(art||document.getElementById('fp'),n);});if(art)guarda();}}
+  /* citou na linha do que fazer e ainda não escolheu quem faz: já preenche */
+  var q=null,cx=c.closest('.as-faz');
+  if(cx&&art){q=cx.querySelectorAll('select')[1];var k=[].indexOf.call(art.querySelectorAll('.as-faz'),cx),e=o.ets[k];if(e&&(!e.resp||e.auto)){e.resp=t[0];e.auto=false;q.value=t[0];guarda();}}
+  else if(c.id==='eTit')q=document.getElementById('eResp');else if(/^lt\d+$/.test(c.id))q=document.getElementById('lr'+c.id.slice(2));
+  if(q&&!q.value)q.value=t[0];
+}
+document.addEventListener('input',function(e){var c=e.target;if(!c.matches||!c.matches(CAMPO))return;mVe(c);if(!mt)marca(c);});
+document.addEventListener('focusout',function(e){var c=e.target;if(!c.matches||!c.matches(CAMPO))return;if(mt===c)setTimeout(function(){if(mt===c&&document.activeElement!==c)mFecha();},150);marca(c);});
+document.addEventListener('keydown',function(e){
+  if(!mt||e.target!==mt||e.isComposing)return;var k=e.key;
+  if(k==='ArrowDown'||k==='ArrowUp'){ms=(ms+(k==='ArrowDown'?1:-1)+ml.length)%ml.length;mDesenha();}else if(k==='Enter'||k==='Tab')mEscolhe(ms);else if(k==='Escape')mFecha();else return;
+  e.preventDefault();e.stopPropagation();
+},true);
+window.addEventListener('scroll',function(e){if(mt&&e.target!==mu)mPoe();},true);if(window.visualViewport)visualViewport.addEventListener('resize',function(){if(mt)mPoe();});
+
 /* ===================== TELA ASSUNTOS ===================== */
 function fila(){
   var q=A.quem||eu(),v=vivas().filter(function(e){return mesmo(e.resp,q);}).map(itEt);
@@ -58,9 +118,12 @@ function fila(){
   var seus=abertos().filter(function(f){return mesmo(dono(f),q)&&etapas(f.id).length;});
   var prontos=seus.filter(function(f){return etapas(f.id).every(function(e){return e.feita;});});
   var par=seus.filter(function(f){return prontos.indexOf(f)<0&&parado(f)>=PARADO;});
-  var eh=mesmo(q,eu());
+  var eh=mesmo(q,eu()),ja={};v.concat(ant).forEach(function(i){ja[i.id]=1;});seus.forEach(function(f){ja[f.id]=1;});
+  var marc=abertos().filter(function(f){return !ja[f.id]&&!mesmo(dono(f),q)&&arr(f.responsaveis).some(function(r){return mesmo(r,q);});}).map(function(f){
+    var i=itResumo(f),c=A.hi.find(function(x){return x.assunto_id==f.id&&citados(x.texto).some(function(n){return mesmo(n,q);});});if(c)i.sub=(c.autor||'Alguém')+': '+String(c.texto).replace(/@/g,'').slice(0,110);return i;});
   return '<label class="as-de">Fila de <select onchange="asQuem(this.value)">'+H.opcoes((TEAM.some(function(t){return mesmo(t,q);})?[]:[['',q||'Escolha a pessoa']]).concat(TEAM),TEAM.find(function(t){return mesmo(t,q);})||'')+'</select></label>'
     +grupo(eh?'Na sua vez':'Na vez de '+esc(q),v.filter(function(i){return naVez(i.e);}).concat(ant).sort(porPrazo),'fila',q?'Nada pendente agora.':'Escolha a pessoa ali em cima.')
+    +grupo(eh?'Você participa':'Também participa',marc)
     +grupo('Prontos para encerrar',prontos.map(itResumo))
     +grupo('Fichas paradas há '+PARADO+' dias ou mais',par.map(itResumo))
     +grupo('Vem depois',v.filter(function(i){return !naVez(i.e);}).sort(porPrazo),'fila');
@@ -100,13 +163,13 @@ function agora(f,l){ /* a situação em uma frase */
   if(f.concluido)return '';var v=l.filter(naVez);
   return v.length?'<div class="as-agora"><small>Agora</small>'+v.map(function(e){return '<div><b style="color:'+catColor(e.setor)+'">'+esc(e.setor)+'</b> '+esc(e.titulo)+' <span class="as-lin">'+[e.resp?'com '+esc(e.resp):'<span class="as-falta">sem responsável</span>',prazoHTML(e.prazo)].filter(Boolean).join('<i>·</i>')+'</span></div>';}).join('')+'</div>':'';
 }
-function decisoes(id){var d=A.hi.filter(function(x){return x.assunto_id==id&&x.tipo==='decisao';});return d.length?'<h3 class="as-g">O que foi decidido</h3><ul class="as-dec">'+d.map(function(x){return '<li><small>'+H.comDia(H.iso(new Date(x.created_at)))+'</small>'+esc(x.texto||'')+'</li>';}).join('')+'</ul>':'';}
+function decisoes(id){var d=A.hi.filter(function(x){return x.assunto_id==id&&x.tipo==='decisao';});return d.length?'<h3 class="as-g">O que foi decidido</h3><ul class="as-dec">'+d.map(function(x){return '<li><small>'+H.comDia(H.iso(new Date(x.created_at)))+'</small>'+men(x.texto)+'</li>';}).join('')+'</ul>':'';}
 function ficha(id){
   var f=ass(id),l=etapas(id),n=l.filter(function(e){return e.feita;}).length,env=arr(f.responsaveis).filter(function(r){return !mesmo(r,dono(f));}),u=H.link(f.origem_url),pr=parado(f);
   var h='<article class="as-ficha"><button class="as-volta" onclick="asFechar()">'+ic('ph-caret-left')+' Voltar</button><div class="as-cab"><h2>'+esc(titulo(f))+'</h2><button class="btn btn-ghost btn-sm" onclick="asNovo('+(+id)+')">'+ic('ph-pencil-simple')+' Editar</button></div>'
     +'<dl class="pl-dl"><dt>Responsável</dt><dd>'+(dono(f)?esc(dono(f)):'<span class="as-falta">A definir</span> <button class="as-lk" onclick="asNovo('+(+id)+')">escolher</button>')+'</dd>'+(env.length?'<dt>Participam</dt><dd>'+esc(env.join(', '))+'</dd>':'')+(arr(f.unidades).length?'<dt>Unidade</dt><dd>'+esc(arr(f.unidades).join(', '))+'</dd>':'')+(f.prazo?'<dt>Prazo final</dt><dd>'+H.comDia(String(f.prazo).slice(0,10))+' ('+H.quando(String(f.prazo).slice(0,10))+')'+'</dd>':'')+(f.origem?'<dt>Veio de</dt><dd>'+(u?(function(){var m=u.match(/[?&]ata=([\w-]+)/);return m?'<button class="as-lk" onclick="asAta(\''+m[1]+'\')">'+esc(f.origem)+', ver a ata</button>':'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(f.origem)+'</a>';})():esc(f.origem))+'</dd>':'')+'</dl>'
     +agora(f,l)
-    +'<h3 class="as-g">Do que se trata</h3>'+(f.conteudo?'<p class="as-desc">'+esc(f.conteudo)+'</p>':'<p class="as-exp">Ninguém explicou ainda. <button class="as-lk" onclick="asNovo('+(+id)+')">Escrever</button></p>')
+    +'<h3 class="as-g">Do que se trata</h3>'+(f.conteudo?'<p class="as-desc">'+men(f.conteudo)+'</p>':'<p class="as-exp">Ninguém explicou ainda. <button class="as-lk" onclick="asNovo('+(+id)+')">Escrever</button></p>')
     +(eLista(f)?'<div class="pl-aviso">'+ic('ph-stack')+'<span>Há '+linhas(f.conteudo).length+' assuntos neste texto.</span><button onclick="asSeparar('+(+id)+')">Separar em fichas</button></div>':'')
     +decisoes(id);
   if(f.concluido)h+='<div class="pl-aviso calmo"><span>Esta ficha está encerrada.</span><button onclick="asEncerrar('+(+id)+',false)">Reabrir</button></div>';
@@ -119,8 +182,8 @@ function ficha(id){
     :'<div class="pl-vazio" style="text-align:left;padding:4px 0 10px">Nada combinado ainda. Escreva o que precisa ser feito, em qual setor e por quem.</div>';
   if(!f.concluido)h+='<div class="as-acoes"><button class="btn btn-ghost btn-sm" onclick="asEtapa(null,'+(+id)+')">'+ic('ph-plus')+' O que fazer</button>'+(l.length?'':'<button class="btn btn-ghost btn-sm" onclick="asEncerrar('+(+id)+',true)">Encerrar ficha</button>')+'</div>';
   var hi=A.hi.filter(function(x){return x.assunto_id==id;}).map(function(x){return {q:x.autor,d:x.created_at,t:x.texto,k:x.tipo,f:x.foto_url};}).concat(H.jsn(f.observacoes).map(function(o){return {q:o.autor,d:o.data,t:o.texto,k:'comentou'};})).sort(function(a,b){return String(a.d)<String(b.d)?1:-1;});
-  h+='<h3 class="as-g">Linha do tempo</h3><div class="as-novo"><textarea id="asCom" rows="2" placeholder="Escreva uma atualização" oninput="asRasc('+(+id)+',this.value)">'+esc(A.rasc[id]||'')+'</textarea><div class="as-acoes"><button class="btn btn-primary btn-sm" id="asComB" onclick="asComentar('+(+id)+')">Comentar</button><label class="btn btn-ghost btn-sm">'+ic('ph-camera')+' <span id="asFotoN">Foto</span><input type="file" accept="image/*" id="asFoto" hidden onchange="document.getElementById(\'asFotoN\').textContent=this.files.length?\'Foto escolhida\':\'Foto\'"></label></div></div>';
-  h+='<ul class="as-tempo">'+hi.map(function(x){var g=H.link(x.f);return '<li class="'+(x.k==='comentou'||x.k==='decisao'?'fala':'')+'"><small>'+esc(x.q||'Sem nome')+', '+atvWhen(x.d)+(x.k==='decisao'?', <b>decisão de reunião</b>':'')+'</small><div>'+esc(x.t||'')+'</div>'+(g?'<a href="'+esc(g)+'" target="_blank" rel="noopener"><img src="'+esc(g)+'" alt="Foto anexada" loading="lazy"></a>':'')+'</li>';}).join('')+'<li><small>'+esc(f.criado_por||'Sem nome')+', '+fmtDate(f.data)+'</small><div>Abriu a ficha</div></li></ul></article>';
+  h+='<h3 class="as-g">Linha do tempo</h3><div class="as-novo"><textarea id="asCom" rows="2" placeholder="Escreva uma atualização. Use @ para marcar alguém" oninput="asRasc('+(+id)+',this.value)">'+esc(A.rasc[id]||'')+'</textarea><div class="as-acoes"><button class="btn btn-primary btn-sm" id="asComB" onclick="asComentar('+(+id)+')">Comentar</button><label class="btn btn-ghost btn-sm">'+ic('ph-camera')+' <span id="asFotoN">Foto</span><input type="file" accept="image/*" id="asFoto" hidden onchange="document.getElementById(\'asFotoN\').textContent=this.files.length?\'Foto escolhida\':\'Foto\'"></label></div></div>';
+  h+='<ul class="as-tempo">'+hi.map(function(x){var g=H.link(x.f);return '<li class="'+(x.k==='comentou'||x.k==='decisao'?'fala':'')+'"><small>'+esc(x.q||'Sem nome')+', '+atvWhen(x.d)+(x.k==='decisao'?', <b>decisão de reunião</b>':'')+'</small><div>'+men(x.t)+'</div>'+(g?'<a href="'+esc(g)+'" target="_blank" rel="noopener"><img src="'+esc(g)+'" alt="Foto anexada" loading="lazy"></a>':'')+'</li>';}).join('')+'<li><small>'+esc(f.criado_por||'Sem nome')+', '+fmtDate(f.data)+'</small><div>Abriu a ficha</div></li></ul></article>';
   return h;
 }
 function zap(f,e){return 'https://wa.me/?text='+encodeURIComponent((e.resp?e.resp+', ':'')+'é a vez de '+e.setor+' em "'+titulo(f)+'": '+e.titulo+(e.prazo?' (até '+H.curta(e.prazo)+')':'')+'\nhttps://equipelola.net/reunioes/?open='+f.id);}
@@ -128,7 +191,7 @@ function hist(id,tipo,texto,foto){return H.gravar(sb.from('lola_assunto_historic
 async function atual(){await load();await H.recarregar();}
 window.asRasc=function(id,v){A.rasc[id]=v;};
 window.asComentar=async function(id){var t=(A.rasc[id]||'').trim(),fi=document.getElementById('asFoto'),b=document.getElementById('asComB'),foto=null;if(!t&&!(fi&&fi.files[0])){toast('Escreva a atualização.');return;}if(b.disabled)return;b.disabled=true;
-  try{if(fi&&fi.files[0]){try{foto=await H.subirFoto(fi.files[0],'assuntos/'+id);}catch(e){toast('A foto não subiu: '+(e.message||e));return;}}if(await hist(id,'comentou',t,foto)){delete A.rasc[id];await H.recarregar();}}finally{b.disabled=false;}};
+  try{if(fi&&fi.files[0]){try{foto=await H.subirFoto(fi.files[0],'assuntos/'+id);}catch(e){toast('A foto não subiu: '+(e.message||e));return;}}if(await hist(id,'comentou',t,foto)){delete A.rasc[id];var q=citados(t);if(q.length){await envolver(id,q);await atual();}else await H.recarregar();}}finally{b.disabled=false;}};
 window.asFeita=async function(id){
   var e=et(id),v=!e.feita;if(v&&espera(e))return;
   if(!v&&!confirm('Reabrir esta etapa?'))return;
@@ -153,23 +216,23 @@ function depende(x,id){var n=0;while(x&&x.aguarda&&n++<50){if(x.aguarda===id)ret
 window.asEtapa=function(id,aid){var l=aid?etapas(aid):[],e=id?et(id):{assunto_id:aid,setor:SETORES[0],aguarda:''};A.ed=Object.assign({},e,{ordem:id?e.ordem:l.length?l[l.length-1].ordem+1:0});formEtapa(id?'Editar etapa':'Nova etapa',A.ed,'<button class="btn btn-primary btn-sm" style="width:auto" onclick="asSalvaEtapa()">Salvar</button>'+(id?'<button class="btn btn-ghost btn-sm" onclick="asTiraEtapa()">Excluir</button>':''));};
 async function envolver(id,nomes){var f=ass(id),r=arr(f.responsaveis).slice(),n=r.length;nomes.forEach(function(x){if(x&&!r.some(function(y){return mesmo(x,y);}))r.push(x);});if(r.length>n)await H.gravar(sb.from('lola_assuntos').update({responsaveis:r,updated_at:new Date().toISOString()}).eq('id',id));}
 window.asSalvaEtapa=async function(){
-  var e=A.ed,p={setor:val('eSet'),titulo:val('eTit'),resp:val('eResp')||null,prazo:val('ePrazo')||null,aguarda:val('eAg')||null};if(!p.titulo){toast('Escreva o que precisa ser feito.');return;}
+  var e=A.ed,p={setor:val('eSet'),titulo:val('eTit'),resp:val('eResp')||null,prazo:val('ePrazo')||null,aguarda:val('eAg')||null},cit=citados(p.titulo);p.titulo=semArroba(p.titulo);if(!p.titulo){toast('Escreva o que precisa ser feito.');return;}
   var novo=!e.id;if(novo){p.id=uid();p.assunto_id=e.assunto_id;p.ordem=e.ordem;}
   if(!await H.gravar(novo?sb.from('lola_assunto_etapas').insert(p):sb.from('lola_assunto_etapas').update(p).eq('id',e.id),'Etapa salva'))return;
   if(novo)await hist(e.assunto_id,'etapa','Incluiu '+p.setor+': '+p.titulo);else if((e.prazo||null)!==p.prazo)await hist(e.assunto_id,'prazo','Mudou o prazo de '+p.setor+' para '+(p.prazo?H.curta(p.prazo):'sem data'));
-  await envolver(e.assunto_id,[p.resp]);fecharFicha();await atual();
+  await envolver(e.assunto_id,[p.resp].concat(cit));fecharFicha();await atual();
 };
 window.asTiraEtapa=async function(){var e=A.ed;if(!confirm('Excluir esta etapa?'))return;
   await H.gravar(sb.from('lola_assunto_etapas').update({aguarda:e.aguarda||null}).eq('aguarda',e.id));
   if(await H.gravar(sb.from('lola_assunto_etapas').update({arquivada:true}).eq('id',e.id),'Etapa excluída')){await hist(e.assunto_id,'etapa','Excluiu '+e.setor+': '+e.titulo);fecharFicha();H.recarregar();}};
 window.asPedir=function(id){var e=et(id),ant=etapas(e.assunto_id).filter(function(x){return x.feita;}).pop();A.ed=e;formEtapa('Pedir a outro setor',{setor:ant?ant.setor:SETORES[0],resp:ant?ant.resp:''},'<button class="btn btn-primary btn-sm" style="width:auto" onclick="asSalvaPedido()">Pedir</button>','<div class="pl-aviso calmo"><span>A sua etapa ('+esc(e.setor)+': '+esc(e.titulo)+') fica aguardando e volta para você quando isto terminar.</span></div>');};
 window.asSalvaPedido=async function(){
-  var e=A.ed,p={id:uid(),assunto_id:e.assunto_id,ordem:e.ordem,setor:val('eSet'),titulo:val('eTit'),resp:val('eResp')||null,prazo:val('ePrazo')||null,aguarda:null};if(!p.titulo){toast('Escreva o que precisa ser feito.');return;}
+  var e=A.ed,p={id:uid(),assunto_id:e.assunto_id,ordem:e.ordem,setor:val('eSet'),titulo:val('eTit'),resp:val('eResp')||null,prazo:val('ePrazo')||null,aguarda:null},cit=citados(p.titulo);p.titulo=semArroba(p.titulo);if(!p.titulo){toast('Escreva o que precisa ser feito.');return;}
   if(!await H.gravar(sb.from('lola_assunto_etapas').insert(p)))return;
   /* a nova entra logo antes da que ficou aguardando */
   var dep=etapas(e.assunto_id).filter(function(x){return x.ordem>=e.ordem;});
   for(var i=0;i<dep.length;i++)await H.gravar(sb.from('lola_assunto_etapas').update(dep[i].id===e.id?{ordem:dep[i].ordem+1,aguarda:p.id}:{ordem:dep[i].ordem+1}).eq('id',dep[i].id));
-  await hist(e.assunto_id,'pediu',e.setor+' pediu a '+p.setor+': '+p.titulo);await envolver(e.assunto_id,[p.resp]);
+  await hist(e.assunto_id,'pediu',e.setor+' pediu a '+p.setor+': '+p.titulo);await envolver(e.assunto_id,[p.resp].concat(cit));
   fecharFicha();A.id=e.assunto_id;await atual();toast('Pedido feito. Agora: '+p.setor);
 };
 
@@ -177,8 +240,8 @@ window.asSalvaPedido=async function(){
 window.asNovo=function(id,pre){var f=id?ass(id):null;A.nv=Object.assign(f?{id:f.id,titulo:titulo(f),dono:dono(f),env:arr(f.responsaveis).slice(),uni:arr(f.unidades)[0]||'',prazo:f.prazo?String(f.prazo).slice(0,10):'',desc:f.conteudo||''}:{titulo:'',dono:TEAM.find(function(t){return mesmo(t,eu());})||'',env:[],uni:'',prazo:'',desc:'',et:[]},pre||{});formNovo();};
 function formNovo(){
   var n=A.nv,h=H.campo('Assunto','<input id="nTit" maxlength="200" value="'+esc(n.titulo)+'" placeholder="Ex.: Carnaval no MAC">')+H.campo('Responsável principal (uma pessoa)','<select id="nDono">'+H.opcoes([['','Escolha']].concat(TEAM),n.dono)+'</select>')
-    +'<div class="pl-campo"><span>Envolvidos</span><div class="pick">'+TEAM.map(function(t,i){return '<span class="opt'+(n.env.some(function(x){return mesmo(x,t);})?' on':'')+'" onclick="asEnv('+i+')">'+esc(t)+'</span>';}).join('')+'</div></div>'
-    +'<div class="pl-2">'+H.campo('Unidade','<select id="nUni">'+H.opcoes([['','Todas']].concat(UNIDADES),n.uni)+'</select>')+H.campo('Prazo final','<input type="date" id="nPrazo" value="'+esc(n.prazo)+'">')+'</div>'+H.campo('Do que se trata','<textarea id="nDesc" rows="4" placeholder="O que está acontecendo e o que se espera">'+esc(n.desc)+'</textarea>');
+    +'<div class="pl-campo"><span>Envolvidos</span><p class="as-exp as-arr">Toque no nome, ou digite @ na descrição.</p><div class="pick">'+TEAM.map(function(t,i){return '<span class="opt'+(n.env.some(function(x){return mesmo(x,t);})?' on':'')+'" onclick="asEnv('+i+')">'+esc(t)+'</span>';}).join('')+'</div></div>'
+    +'<div class="pl-2">'+H.campo('Unidade','<select id="nUni">'+H.opcoes([['','Todas']].concat(UNIDADES),n.uni)+'</select>')+H.campo('Prazo final','<input type="date" id="nPrazo" value="'+esc(n.prazo)+'">')+'</div>'+H.campo('Do que se trata','<textarea id="nDesc" rows="4" placeholder="O que está acontecendo e o que se espera. Use @ para marcar alguém">'+esc(n.desc)+'</textarea>');
   if(!n.id){h+='<div class="pl-sub">O que fazer, por setor</div><div class="pl-chips">'+Object.keys(MODELOS).map(function(m){return '<button class="pl-chip" onclick="asModelo(\''+m+'\')">'+m+'</button>';}).join('')+'</div>'
     +n.et.map(function(e,i){return '<div class="as-linha"><select id="ls'+i+'" aria-label="Setor">'+H.opcoes(SETORES,e.setor)+'</select><button onclick="asTiraLinha('+i+')" aria-label="Tirar etapa">'+ic('ph-x')+'</button><input id="lt'+i+'" class="tudo" value="'+esc(e.titulo)+'" placeholder="O que precisa ser feito" aria-label="O que precisa ser feito"><select id="lr'+i+'" aria-label="Quem">'+H.opcoes([['','Quem?']].concat(TEAM),e.resp||'')+'</select><input type="date" id="lp'+i+'" value="'+esc(e.prazo||'')+'" aria-label="Prazo">'+(i?'<label class="tudo"><input type="checkbox" id="la'+i+'" '+(e.seq?'checked':'')+'> Só começa depois da etapa anterior</label>':'')+'</div>';}).join('')
     +'<button class="btn btn-ghost btn-sm" onclick="asMaisLinha()">'+ic('ph-plus')+' Etapa</button>';}
@@ -196,7 +259,7 @@ async function criarAssunto(n){
   return id;
 }
 window.asSalvaNovo=async function(){
-  colher();var n=A.nv;if(!n.titulo){toast('Dê um nome ao assunto.');return;}if(!n.dono){toast('Escolha o responsável principal.');return;}
+  colher();var n=A.nv;n.titulo=semArroba(n.titulo);if(!n.id)n.et.forEach(function(e){e.titulo=semArroba(e.titulo);});if(!n.titulo){toast('Dê um nome ao assunto.');return;}if(!n.dono){toast('Escolha o responsável principal.');return;}
   var b=document.getElementById('nSalva');if(b.disabled)return;b.disabled=true;
   try{
     if(n.id){var env=n.env.slice();if(!env.some(function(x){return mesmo(x,n.dono);}))env.unshift(n.dono);var ant=dono(ass(n.id));
@@ -215,8 +278,7 @@ window.asDeData=function(){var d=S.ed,m={Menu:'Cozinha',Divulga:'Marketing',Comp
 var UNI={'Central':'Cozinha Central','Líderes CCMQ':'Lola CCMQ'};
 function doTipo(t,e){var f=ass(e.assunto_id);if(t==='Central')return arr(f.unidades).indexOf('Cozinha Central')>=0;if(t==='Líderes CCMQ')return arr(f.unidades).indexOf('Lola MAC')<0&&arr(f.unidades).indexOf('Cozinha Central')<0;return e.setor===t;}
 function daReuniao(t){return abertos().sort(function(a,b){return a.id-b.id;}).filter(function(f){return String(f.origem||'').indexOf('Reunião '+t)===0||etapas(f.id).some(function(e){return !e.feita&&(e.reuniao===t||(naVez(e)&&e.prazo&&e.prazo<=H.hoje()&&doTipo(t,e)));});});}
-function semArroba(s){TEAM.slice().sort(function(a,b){return b.length-a.length;}).forEach(function(n){s=s.split('@'+n).join('');});return s.replace(/@/g,'').replace(/\s+/g,' ').replace(/[\s:,-]+$/,'').trim();}
-function item(txt,x){var t=String(txt||'').trim(),env=TEAM.filter(function(n){return norm(t).indexOf('@'+norm(n))>=0;}),lim=semArroba(t);return Object.assign({id:uid(),pauta:null,aid:null,ant:false,titulo:lim.slice(0,200),ctx:lim.length>200?lim:'',dec:'',dono:'',env:env,ets:[],feitos:{},fim:'andamento'},x||{});}
+function item(txt,x){var t=String(txt||'').trim(),env=citados(t),lim=semArroba(t);return Object.assign({id:uid(),pauta:null,aid:null,ant:false,titulo:lim.slice(0,200),ctx:lim.length>200?lim:'',dec:'',dono:'',env:env,cit:env.slice(),ets:[],feitos:{},fim:'andamento'},x||{});}
 function itemDe(f){return item('',{aid:f.id,ant:true,titulo:titulo(f),ctx:f.conteudo||'',dono:f.dono||'',env:[]});}
 function linhas(t){return String(t||'').split(/\n+/).map(function(l){return l.replace(/^\s*(?:[-•*–]|\d+[.)])\s*/,'').trim();}).filter(function(l){return l.length>2;});}
 function eLista(f){return f&&f.eh_tarefa&&!f.concluido&&!etapas(f.id).length&&(String(f.conteudo||'').match(/^\s*(?:[-•*–]|\d+[.)])\s*\S/gm)||[]).length>=3;}
@@ -252,7 +314,7 @@ function emReuniao(box){
   h+='<section class="pl-caixa as-reu"><h3>Quem está</h3><div class="pick">'+TEAM.map(function(t,i){return '<span class="opt'+(c.presentes.indexOf(t)>=0?' on':'')+'" onclick="asPres('+i+')">'+esc(t)+'</span>';}).join('')+'</div></section>';
   if(ant.length)h+='<h3 class="as-g">Fichas que continuam <span>'+ant.length+'</span></h3><p class="as-exp">Abra cada uma, marque o que foi feito e anote o que mudou.</p>'+ant.map(cartao).join('');
   h+='<h3 class="as-g">Assuntos de hoje <span>'+nov.length+'</span></h3><p class="as-exp">Cada assunto vira uma ficha separada quando a reunião encerrar.</p>'+nov.map(cartao).join('')
-    +'<div class="pl-caixa as-mais"><textarea id="itNovo" rows="2" placeholder="Escreva um assunto" aria-label="Novo assunto" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();asMaisItem();}">'+esc(txt)+'</textarea><button class="btn btn-primary btn-sm" style="width:auto" onclick="asMaisItem()">'+ic('ph-plus')+' Assunto</button><span class="as-exp">Dá para colar uma lista: cada linha vira uma ficha.</span></div>';
+    +'<div class="pl-caixa as-mais"><textarea id="itNovo" rows="2" placeholder="Escreva um assunto" aria-label="Novo assunto" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();asMaisItem();}">'+esc(txt)+'</textarea><button class="btn btn-primary btn-sm" style="width:auto" onclick="asMaisItem()">'+ic('ph-plus')+' Assunto</button><span class="as-exp">Use @ para marcar os envolvidos. Dá para colar uma lista: cada linha vira uma ficha.</span></div>';
   if(cheg.length)h+='<div class="pl-aviso calmo"><span>'+H.pl(cheg.length,'assunto novo foi deixado','assuntos novos foram deixados')+' depois que a reunião começou.</span><button onclick="asTraz()">Trazer para a ata</button></div>';
   if(c.mesa&&c.mesa.length)h+='<section class="pl-caixa as-reu"><h3>Próximos 14 dias</h3><ul class="pl-ul">'+c.mesa.map(function(m){return '<li>'+esc(m)+'</li>';}).join('')+'</ul></section>';
   h+='<div class="pl-inicio"><button class="btn btn-primary" id="asEnc" style="width:auto" onclick="asEncerraReuniao()">Encerrar e gerar a ata</button><span>A ata fica com tudo e cada assunto ganha a sua ficha.</span></div>';
@@ -261,17 +323,17 @@ function emReuniao(box){
 function cartao(i){
   var c=A.reu.conteudo,n=c.itens.indexOf(i)+1,ab=A.it===i.id,f=i.aid&&ass(i.aid),pend=f?etapas(i.aid).filter(function(e){return !e.feita;}):[],q="'"+i.id+"'";
   var res=[i.dono?esc(i.dono):'<span class="as-falta">sem responsável</span>',i.dec?'decisão anotada':'',i.ets.length?H.pl(i.ets.length,'coisa a fazer','coisas a fazer'):'',i.fim!=='andamento'?'<b>'+FIM[i.fim]+'</b>':''].filter(Boolean).join('<i>·</i>');
-  var h='<article class="as-item'+(ab?' ab':'')+'"><button class="as-itcab" aria-expanded="'+ab+'" onclick="asIt('+q+')"><span class="as-num">'+n+'</span><span class="pl-mio"><strong>'+esc(i.titulo)+'</strong><span class="as-lin">'+res+'</span></span>'+ic(ab?'ph-caret-up':'ph-caret-down')+'</button>';
+  var h='<article class="as-item'+(ab?' ab':'')+'" data-it="'+i.id+'"><button class="as-itcab" aria-expanded="'+ab+'" onclick="asIt('+q+')"><span class="as-num">'+n+'</span><span class="pl-mio"><strong>'+esc(i.titulo)+'</strong><span class="as-lin">'+res+'</span></span>'+ic(ab?'ph-caret-up':'ph-caret-down')+'</button>';
   if(!ab)return h+'</article>';
   function area(k,rot,ph,v){return '<label class="pl-campo"><span>'+rot+'</span><textarea rows="2" placeholder="'+ph+'" oninput="asItv('+q+',\''+k+'\',this.value)">'+esc(v||'')+'</textarea></label>';}
   h+='<div class="as-itc">';
   if(!i.ant)h+='<label class="pl-campo"><span>Assunto</span><input maxlength="200" value="'+esc(i.titulo)+'" oninput="asItv('+q+',\'titulo\',this.value)"></label>';
-  h+=area('ctx','Do que se trata','O que está acontecendo e por que entrou na reunião',i.ctx);
+  h+=area('ctx','Do que se trata','O que está acontecendo. Use @ para marcar alguém',i.ctx);
   if(pend.length)h+='<div class="pl-campo"><span>Foi feito?</span>'+pend.map(function(e){var v=i.feitos[e.id];return '<div class="as-conf"><div class="pl-mio"><strong>'+esc(e.titulo)+'</strong><span class="as-lin">'+['<b style="color:'+catColor(e.setor)+'">'+esc(e.setor)+'</b>',esc(e.resp||'Sem responsável'),prazoHTML(e.prazo),e.adiada?'adiada '+H.pl(e.adiada,'vez','vezes'):''].filter(Boolean).join('<i>·</i>')+'</span></div><div class="as-sn"><button class="'+(v==='sim'?'on sim':'')+'" onclick="asConf('+q+',\''+e.id+'\',\'sim\')">Feito</button><button class="'+(v&&v!=='sim'?'on nao':'')+'" onclick="asConf('+q+',\''+e.id+'\',\'nao\')">Ainda não</button></div>'+(v&&v!=='sim'?'<label class="as-nova">Novo prazo <input type="date" min="'+H.hoje()+'" value="'+esc(v)+'" onchange="asConf('+q+',\''+e.id+'\',this.value)"></label>':'')+'</div>';}).join('')+'</div>';
-  h+=area('dec',i.ant?'O que foi conversado e decidido hoje':'O que foi decidido','A decisão, em uma ou duas frases',i.dec);
+  h+=area('dec',i.ant?'O que foi conversado e decidido hoje':'O que foi decidido','A decisão, em uma ou duas frases. Use @ para marcar alguém',i.dec);
   h+='<div class="pl-campo"><span>O que fazer</span>'+i.ets.map(function(e,k){return '<div class="as-faz"><input class="oq" value="'+esc(e.titulo||'')+'" placeholder="O que precisa ser feito" aria-label="O que precisa ser feito" oninput="asItE('+q+','+k+',\'titulo\',this.value)"><button onclick="asItX('+q+','+k+')" aria-label="Tirar">'+ic('ph-x')+'</button><label>Setor<select onchange="asItE('+q+','+k+',\'setor\',this.value)">'+H.opcoes(SETORES,e.setor)+'</select></label><label>Quem<select onchange="asItE('+q+','+k+',\'resp\',this.value)">'+H.opcoes([['','Escolha']].concat(TEAM),e.resp||'')+'</select></label><label>Até quando<input type="date" value="'+esc(e.prazo||'')+'" onchange="asItE('+q+','+k+',\'prazo\',this.value)"></label></div>';}).join('')+'<div class="as-acoes"><button class="btn btn-ghost btn-sm" onclick="asItM('+q+')">'+ic('ph-plus')+' '+(i.ets.length?'Mais uma':'Combinar algo')+'</button></div></div>';
   h+='<label class="pl-campo"><span>Responsável pela ficha (uma pessoa)</span><select onchange="asItD('+q+',this.value)">'+H.opcoes([['','Escolha']].concat(TEAM),i.dono||'')+'</select></label>';
-  h+='<div class="pl-campo"><span>Quem mais participa</span><div class="pick">'+TEAM.map(function(t,k){return '<span class="opt'+(i.env.indexOf(t)>=0?' on':'')+'" onclick="asItP('+q+','+k+')">'+esc(t)+'</span>';}).join('')+'</div></div>';
+  h+='<div class="pl-campo"><span>Quem mais participa</span><p class="as-exp as-arr">Toque no nome, ou digite @ em qualquer campo deste assunto.</p><div class="pick">'+TEAM.map(function(t,k){return '<span class="opt'+(i.env.indexOf(t)>=0?' on':'')+'" onclick="asItP('+q+','+k+')">'+esc(t)+'</span>';}).join('')+'</div></div>';
   h+='<div class="pl-campo"><span>Como ficou</span><div class="as-modos">'+Object.keys(FIM).map(function(k){return '<button class="'+(i.fim===k?'on':'')+'" onclick="asItF('+q+',\''+k+'\')">'+FIM[k]+'</button>';}).join('')+'</div></div>';
   h+='<div class="as-acoes"><button class="btn btn-primary btn-sm" onclick="asProx('+q+')">Próximo assunto</button>'+(f?'<button class="btn btn-ghost btn-sm" onclick="asAbrir('+(+i.aid)+')">Abrir a ficha</button>':'')+'<button class="btn btn-ghost btn-sm" onclick="asTiraItem('+q+')">Tirar da ata</button></div></div>';
   return h+'</article>';
@@ -279,9 +341,9 @@ function cartao(i){
 function rolar(){var e=document.querySelector('.as-item.ab');if(e)e.scrollIntoView({block:'start',behavior:'smooth'});}
 window.asIt=function(id){var y=window.scrollY;A.it=A.it===id?null:id;render();window.scrollTo(0,y);};
 window.asItv=function(id,k,v){it(id)[k]=v;guarda();};
-window.asItE=function(id,k,c,v){it(id).ets[k][c]=v;guarda();};
+window.asItE=function(id,k,c,v){var e=it(id).ets[k];e[c]=v;if(c==='resp')e.auto=false;guarda();};
 window.asItD=function(id,v){mexe(function(){it(id).dono=v;});};
-window.asItM=function(id){mexe(function(){var i=it(id),u=i.ets[i.ets.length-1];i.ets.push({setor:u?u.setor:SETORES[0],titulo:'',resp:i.dono||'',prazo:H.mais(H.hoje(),7)});});};
+window.asItM=function(id){mexe(function(){var i=it(id),u=i.ets[i.ets.length-1];i.ets.push({setor:u?u.setor:SETORES[0],titulo:'',resp:i.dono||'',auto:true,prazo:H.mais(H.hoje(),7)});});};
 window.asItX=function(id,k){mexe(function(){it(id).ets.splice(k,1);});};
 window.asItP=function(id,k){mexe(function(){var e=it(id).env,p=e.indexOf(TEAM[k]);if(p>=0)e.splice(p,1);else e.push(TEAM[k]);});};
 window.asItF=function(id,v){mexe(function(){it(id).fim=v;});};
@@ -314,10 +376,12 @@ async function fichaAtualiza(i,r){
   if(dn&&f.dono)await hist(i.aid,'dono','Passou a responsabilidade de '+f.dono+' para '+i.dono);if(i.fim==='resolvido')await hist(i.aid,'encerrou','Resolvido na reunião');
   await envolver(i.aid,[i.dono].concat(i.env,ets.map(function(e){return e.resp;})));return ok;
 }
+/* antes de virar ficha: títulos sem @, quem foi citado já está em env */
+function limpa(i){if(!i.ant)i.titulo=semArroba(i.titulo);i.ets.forEach(function(e){e.titulo=semArroba(e.titulo);delete e.auto;});}
 /* texto da ata: vale para a versão atual, a busca e o WhatsApp. Sem @, que criaria tarefa pelo caminho antigo */
 function textoAta(r){
   var c=r.conteudo,L=['Reunião '+r.tipo+', '+H.comDia(r.data)];if(c.presentes&&c.presentes.length)L.push('Presentes: '+c.presentes.join(', '));
-  c.itens.forEach(function(i,n){var l=[(n+1)+'. '+i.titulo];if((i.ctx||'').trim()&&i.ctx.trim()!==i.titulo)l.push('Do que se trata: '+i.ctx.trim());(i.conf||[]).forEach(function(x){l.push((x.v==='sim'?'Feito: ':'Ainda não, até '+H.curta(x.v)+': ')+x.t+(x.q?' ('+x.q+')':''));});if((i.dec||'').trim())l.push('Decidido: '+i.dec.trim());etsBoas(i).forEach(function(e){l.push('- '+e.titulo+' ('+[e.setor,e.resp,e.prazo?'até '+H.curta(e.prazo):''].filter(Boolean).join(', ')+')');});if(i.dono)l.push('Responsável: '+i.dono);if(i.fim!=='andamento')l.push(FIM[i.fim]);L.push(l.join('\n'));});
+  c.itens.forEach(function(i,n){var l=[(n+1)+'. '+i.titulo];if((i.ctx||'').trim()&&i.ctx.trim()!==i.titulo)l.push('Do que se trata: '+i.ctx.trim());(i.conf||[]).forEach(function(x){l.push((x.v==='sim'?'Feito: ':'Ainda não, até '+H.curta(x.v)+': ')+x.t+(x.q?' ('+x.q+')':''));});if((i.dec||'').trim())l.push('Decidido: '+i.dec.trim());etsBoas(i).forEach(function(e){l.push('- '+e.titulo+' ('+[e.setor,e.resp,e.prazo?'até '+H.curta(e.prazo):''].filter(Boolean).join(', ')+')');});if(i.dono)l.push('Responsável: '+i.dono);var pa=soma((i.env||[]).slice(),etsBoas(i).map(function(e){return e.resp;})).filter(function(x){return !mesmo(x,i.dono);});if(pa.length)l.push('Participam: '+pa.join(', '));if(i.fim!=='andamento')l.push(FIM[i.fim]);L.push(l.join('\n'));});
   if(c.mesa&&c.mesa.length)L.push('Próximos 14 dias\n'+c.mesa.map(function(x){return '- '+x;}).join('\n'));
   return L.join('\n\n').replace(/@/g,'');
 }
@@ -326,7 +390,7 @@ window.asEncerraReuniao=async function(){
   if(!c.itens.length){toast('A ata ainda não tem nenhum assunto.');return;}
   var sem=c.itens.filter(function(i){return !i.dono&&i.fim==='andamento';});
   if(!confirm((sem.length?H.pl(sem.length,'ficha está','fichas estão')+' sem responsável e vão aparecer como "A definir". ':'')+'Encerrar a reunião e gerar a ata?'))return;
-  b.disabled=true;b.textContent='Gerando a ata…';clearTimeout(tm);A.salvando=false;var g=new Date().toISOString(),ok=true;
+  b.disabled=true;b.textContent='Gerando a ata…';c.itens.forEach(limpa);clearTimeout(tm);A.salvando=false;var g=new Date().toISOString(),ok=true;
   try{
     /* fecha primeiro e só se ainda estiver aberta: dois aparelhos não encerram a mesma reunião */
     var q=await H.gravar(sb.from('lola_reunioes').update({status:'encerrada',conteudo:c,updated_at:g}).eq('id',r.id).eq('status','aberta').select('id'));
@@ -350,10 +414,10 @@ function verAta(box,r){
   if(!l.length){var velha=r.ata_id&&ass(r.ata_id);box.innerHTML=h+(velha?'<p class="as-desc">'+esc(velha.conteudo||'')+'</p>':H.vazio('Esta ata não tem assuntos.'));return;}
   h+=l.map(function(i,n){var f=i.aid&&ass(i.aid),et0=f?etapas(i.aid):[],ab=et0.filter(function(e){return !e.feita;}).length,d=f?f.dono:i.dono;
     var st=f?(f.concluido?['ok','Encerrada']:et0.length?(ab?['','Em andamento, '+(et0.length-ab)+' de '+et0.length+' feitas']:['ok','Tudo feito']):['','Aberta']):i.fim==='proxima'?['','Ficou para a próxima']:['falta','A ficha não foi criada'];
-    return '<article class="as-item as-doc"><div class="as-itcab"><span class="as-num">'+(n+1)+'</span><span class="pl-mio"><strong>'+esc(f?titulo(f):i.titulo)+'</strong><span class="as-lin"><b class="as-st '+st[0]+'">'+st[1]+'</b><i>·</i>'+(d?'Responsável: '+esc(d):'<span class="as-falta">sem responsável</span>')+'</span></span></div><div class="as-itc">'
-      +((i.ctx||'').trim()&&i.ctx.trim()!==i.titulo?'<p><b>Do que se trata</b>'+esc(i.ctx)+'</p>':'')
+    return '<article class="as-item as-doc"><div class="as-itcab"><span class="as-num">'+(n+1)+'</span><span class="pl-mio"><strong>'+esc(f?titulo(f):i.titulo)+'</strong><span class="as-lin"><b class="as-st '+st[0]+'">'+st[1]+'</b><i>·</i>'+(d?'Responsável: '+esc(d):'<span class="as-falta">sem responsável</span>')+'</span></span></div><div class="as-itc">'+(function(){var pa=(f?arr(f.responsaveis):i.env||[]).filter(function(x){return !mesmo(x,d);});return pa.length?'<p><b>Participam</b>'+esc(pa.join(', '))+'</p>':'';})()
+      +((i.ctx||'').trim()&&i.ctx.trim()!==i.titulo?'<p><b>Do que se trata</b>'+men(i.ctx)+'</p>':'')
       +((i.conf||[]).length?'<p><b>Conferido na reunião</b>'+i.conf.map(function(x){return (x.v==='sim'?'Feito: ':'Ainda não, até '+H.curta(x.v)+': ')+esc(x.t);}).join('<br>')+'</p>':'')
-      +((i.dec||'').trim()?'<p><b>Decidido</b>'+esc(i.dec)+'</p>':'')
+      +((i.dec||'').trim()?'<p><b>Decidido</b>'+men(i.dec)+'</p>':'')
       +(etsBoas(i).length?'<p><b>O que fazer</b>'+etsBoas(i).map(function(e){var x=et0.find(function(y){return y.titulo===e.titulo.trim();});return (x&&x.feita?'✓ ':'')+esc(e.titulo)+' <small>'+[esc(e.setor),esc(e.resp||''),e.prazo?'até '+H.curta(e.prazo):''].filter(Boolean).join(', ')+'</small>';}).join('<br>')+'</p>':'')
       +(i.ant&&!(i.conf||[]).length&&!(i.dec||'').trim()&&!etsBoas(i).length&&i.fim!=='resolvido'?'<p class="as-exp">Sem novidade nesta reunião.</p>':'')
       +'<div class="as-acoes">'+(f?'<button class="btn btn-ghost btn-sm" onclick="asAbrir('+(+i.aid)+')">Abrir a ficha</button>'+(d||f.concluido?'':'<button class="btn btn-ghost btn-sm" onclick="asNovo('+(+i.aid)+')">Definir responsável</button>'):i.fim==='proxima'?'':'<button class="btn btn-primary btn-sm" onclick="asCriaFalta(\''+i.id+'\')">Criar a ficha</button>')+'</div></div></article>';}).join('');
@@ -372,7 +436,7 @@ function atasDe(t){
   return h;
 }
 /* ---------- texto antigo com vários assuntos: vira ata + fichas ---------- */
-window.asSeparar=function(id){var f=ass(id);if(!f)return;A.sep=id;H.abrir('Separar em fichas',esc(titulo(f)),'<p class="as-exp">Uma linha por assunto. Corrija, junte ou apague linhas antes de criar.</p>'+H.campo('Assuntos','<textarea id="spTx" rows="12">'+esc(linhas(f.conteudo).join('\n'))+'</textarea>')+'<div class="pl-2">'+H.campo('Reunião','<select id="spTp">'+H.opcoes(REUS,/l[ií]der/i.test(titulo(f))?'Líderes CCMQ':S.reuniao)+'</select>')+H.campo('Data','<input type="date" id="spDt" value="'+esc(String(f.data||H.hoje()).slice(0,10))+'">')+'</div><p class="as-exp">Quem foi citado com @ entra como participante. O responsável de cada ficha fica para vocês definirem. O texto original continua guardado como a ata.</p>','<button class="btn btn-primary btn-sm" id="spB" style="width:auto" onclick="asSeparaJa()">Criar ata e fichas</button>');};
+window.asSeparar=function(id){var f=ass(id);if(!f)return;A.sep=id;H.abrir('Separar em fichas',esc(titulo(f)),'<p class="as-exp">Uma linha por assunto. Corrija, junte ou apague linhas antes de criar.</p>'+H.campo('Assuntos','<textarea id="spTx" rows="12">'+esc(linhas(f.conteudo).join('\n'))+'</textarea>')+'<div class="pl-2">'+H.campo('Reunião','<select id="spTp">'+H.opcoes(REUS,/l[ií]der/i.test(titulo(f))?'Líderes CCMQ':S.reuniao)+'</select>')+H.campo('Data','<input type="date" id="spDt" value="'+esc(String(f.data||H.hoje()).slice(0,10))+'">')+'</div><p class="as-exp">Quem estiver marcado com @ entra como participante. O responsável de cada ficha fica para vocês definirem. O texto original continua guardado como a ata.</p>','<button class="btn btn-primary btn-sm" id="spB" style="width:auto" onclick="asSeparaJa()">Criar ata e fichas</button>');};
 window.asSeparaJa=async function(){
   var f=ass(A.sep),l=linhas(val('spTx')),t=val('spTp'),d=val('spDt'),b=document.getElementById('spB');if(!l.length||!d||b.disabled)return;b.disabled=true;b.textContent='Criando…';
   try{var c={presentes:[],mesa:[],itens:l.map(function(x){return item(x);})},ok=true;
@@ -418,6 +482,7 @@ body.mode-plan #lista:has(.as-tela){max-width:1240px}
 .as-item{background:#fff;border:1px solid var(--border);border-radius:14px;margin-bottom:9px;scroll-margin-top:10px}.as-item.ab{border-color:#C98F88;box-shadow:0 4px 16px rgba(42,26,23,.08)}.as-itcab{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:14px;border-radius:14px}button.as-itcab{cursor:pointer}button.as-itcab:focus-visible{outline:2px solid var(--vinho);outline-offset:-2px}.as-itcab strong{display:block;font-size:.98rem;line-height:1.35;overflow-wrap:anywhere}.as-itcab>i{font-size:1.1rem;color:var(--body);margin-top:3px}
 .as-num{flex:none;width:28px;height:28px;border-radius:50%;background:#F3ECE4;color:var(--vinho-deep);font-weight:700;font-size:.86rem;display:flex;align-items:center;justify-content:center}.as-itc{padding:0 14px 14px}.as-itc .pl-campo{margin-top:12px}.as-itc textarea,.as-mais textarea,.as-itc>.pl-campo>input,.as-itc>.pl-campo>select{width:100%;font:inherit;font-size:.95rem;border:1.5px solid var(--border);border-radius:11px;padding:10px 12px;background:var(--cream);color:var(--ink);resize:vertical}
 .as-faz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 40px;gap:9px;background:#FCF9F5;border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:9px}.as-faz .oq{grid-column:1/4}.as-faz>button{background:none;border:0;color:var(--body);font-size:1.05rem;cursor:pointer;min-height:42px}.as-faz label{font-size:.78rem;font-weight:600;color:var(--body);display:flex;flex-direction:column;gap:4px;min-width:0}.as-faz input,.as-faz select{width:100%;min-width:0;min-height:42px;font:inherit;font-size:.95rem;font-weight:500;color:var(--ink);background:#fff;border:1.5px solid var(--border);border-radius:10px;padding:8px 10px}@media(max-width:560px){.as-faz{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.as-faz .oq{grid-column:1/3}.as-faz>button{grid-column:2;grid-row:3;align-self:end;justify-self:end;min-width:42px}.as-faz label:last-child{grid-column:1;grid-row:3}}
+.as-menu{position:fixed;z-index:10050;background:#fff;border:1.5px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(42,26,24,.2);overflow-y:auto;display:none;overscroll-behavior:contain}.as-menu.show{display:block}.as-menu div{padding:11px 14px;min-height:44px;font-size:.95rem;font-weight:600;color:var(--ink);cursor:pointer}.as-menu div+div{border-top:1px solid #F3ECE4}.as-menu .sel,.as-menu div:hover{background:var(--vinho-pale);color:var(--vinho-deep)}.as-exp.as-arr{margin:0 0 7px}
 .as-mais{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:12px}.as-mais textarea{flex:1 1 100%}.as-mais .as-exp{margin:0;flex:1 1 200px}.as-itc .as-modos{margin:0}
 .as-doc .as-itc{padding-left:54px}.as-doc p{font-size:.93rem;line-height:1.55;margin:0 0 9px;white-space:pre-line;overflow-wrap:anywhere}.as-doc p>b{display:block;font-size:.8rem;color:var(--body)}.as-doc small{color:var(--body);font-size:.84rem}.as-st{color:#2C5AA0}.as-st.ok{color:#1F6B40}.as-st.falta{color:#A82A2A}.as-imp{margin:0 0 14px}
 @media(max-width:560px){.as-doc .as-itc{padding-left:14px}}
