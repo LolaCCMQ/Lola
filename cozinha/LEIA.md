@@ -82,3 +82,6 @@ São **abas do mesmo arquivo**. Quebrar em `cozinha/fichas/`, `cozinha/compras/`
 - **28/12/2026** — **Preço por unidade na sugestão de pedido**: `lola_sugestao_pedido` usava o custo do quilo para item
   pedido em `un` cuja ficha rende em g/ml (milanesa: 56,25 em vez de 12,38). SQL em `cozinha/sql/2026-12-28-preco-por-unidade.sql`.
   Em aberto: a sugestão usa o CUSTO da Central e o pedido feito à mão usa o PREÇO DE VENDA (custo / 0,7). Falta decidir um só.
+- **28/12/2026** — **"CMC do mês, posição atual" no topo do Compras/CMV** (visões Mês inteiro e Semanas > Mês), igual à do
+  Painel do Lola: `_cmvPosicao`. A venda do dia segue a regra do painel (`_cmvVendaDia`): evento lançado só na coluna de
+  evento é somado, e dia sem executado na METAS usa o Bitbar. Se mudar a regra aqui, mudar também em `painel_lola_miolo`.

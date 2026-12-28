@@ -7266,6 +7266,43 @@ function _cmvPlanUrl(cfg,mes){
   }
   return url;
 }
+/* 28/12: mesma regra de venda do Painel do Lola (painel_lola_miolo). Dia sem executado na METAS usa o Bitbar;
+   evento lançado só na coluna de evento é somado (o que já está dentro do Executado não soma de novo). */
+async function _cmvVendaDia(dias,mes){
+  const bit={};
+  try{ (await db('lola_bitbar_dias','GET',null,'?select=data,venda_produtos&unidade=eq.CCMQ&data=gte.'+mes+'-01&data=lte.'+mes+'-'+_cmvLastDay(mes))||[]).forEach(function(b){ if(b.venda_produtos!=null) bit[b.data]=+b.venda_produtos; }); }catch(e){}
+  Object.keys(dias).forEach(function(iso){
+    const d=dias[iso], b=bit[iso], ev=+d.valor_evento||0; let ex=d.exec||null;
+    const fora=ev>0&&((ex||b||0)<ev||(ex!=null&&b!=null&&Math.abs(ex-ev-b)>Math.abs(ex-b)));
+    if(ex==null&&b!=null) ex=b;
+    if(ex!=null&&fora) ex+=ev;
+    d.exec=ex;
+  });
+}
+/* CMC do mês, posição atual: geral e por setor. Mesmo desenho e mesma conta do Painel do Lola.
+   Colaboradores veem só percentuais; valores em R$ só para sócias (_SOCIO). */
+const _CMP_CSS='.cmp{background:#fff;border:1px solid var(--rb);border-radius:14px;padding:16px;margin-bottom:12px;color:var(--ts)}.cmp h3{font-family:Fraunces,Georgia,serif;font-size:17px;font-weight:600;color:var(--tx);margin:0 0 8px}.cmp .top{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;align-items:end;margin-bottom:12px}.cmp .big{font-family:Fraunces,Georgia,serif;font-size:38px;line-height:1.1;font-weight:600;color:var(--ve);display:flex;align-items:center;gap:10px;flex-wrap:wrap}.cmp .pl{font-family:Manrope,sans-serif;font-size:12px;font-weight:700;line-height:1.5;border-radius:7px;padding:3px 8px;white-space:nowrap}.cmp .pl.r{background:#F9E1DE;color:#7E1E1F}.cmp .pl.m{background:#FDF0DC;color:#8A4B00}.cmp .pl.v{background:#E6F3EA;color:#1F6B40}.cmp .pl.z{background:#EFE7DD;color:var(--ts)}.cmp .sub{font-size:13px;margin-top:3px}.cmp dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}.cmp dt{font-size:12.5px}.cmp dd{margin:0;font-weight:700;font-size:16.5px;color:var(--tx)}.cmp .zz{font-size:13.5px;line-height:1.5;padding:8px 0;border-top:1px solid #F3ECE4;margin:0}.cmp .zz b{color:var(--tx)}.cmp .cs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px;margin-top:6px}.cmp .ct{border:1px solid var(--rb);border-radius:12px;padding:11px;min-width:0}.cmp .ct.r{border-color:#E3A9A3;background:#FDF5F4}.cmp .ct.z{border-style:dashed;background:var(--rf)}.cmp .l{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;flex-wrap:wrap}.cmp .l>b{font-size:13.5px;color:var(--tx)}.cmp .l strong{font-family:Fraunces,Georgia,serif;font-size:22px;font-weight:600;color:var(--tx)}.cmp .br{height:8px;background:#F0E7DD;border-radius:4px;overflow:hidden;margin:6px 0}.cmp .br i{display:block;height:100%;background:#1F6B40}.cmp .ct.m .br i{background:#C77A1A}.cmp .ct.r .br i{background:var(--v)}';
+function _cmvPosicao(byP,cats,f){
+  if(!cats.length||!f||!(f.real>0)||!(f.proj>0)) return null;
+  if(!document.getElementById('cmpCss')){ const st=document.createElement('style'); st.id='cmpCss'; st.textContent=_CMP_CSS; document.head.appendChild(st); }
+  const P=function(x,d){ return (+(100*x).toFixed(d==null?1:d)).toLocaleString('pt-BR')+'%'; }, R0=function(v){ return 'R$ '+Math.round(v).toLocaleString('pt-BR'); };
+  const l=cats.map(function(c){ const v=byP[c.plano_id]||0, orc=f.proj*(+c.pct||0), uso=orc>0?v/orc:0, hoje=v/f.real;
+    return {nome:c.categoria, v:v, pct:+c.pct||0, orc:orc, uso:uso, hoje:hoje, e:v===0?['z','zerado']:Math.round(uso*100)>100?['r','sem saldo']:(+(100*hoje).toFixed(1)>+(100*c.pct).toFixed(1))?['m','acima da meta']:['v','dentro']}; })
+    .sort(function(a,b){ return (a.v===0)-(b.v===0)||b.uso-a.uso||a.nome.localeCompare(b.nome); });
+  const g=l.reduce(function(a,x){return a+x.v;},0), pt=l.reduce(function(a,x){return a+x.pct;},0), orc=f.proj*pt, uso=orc>0?g/orc:0, hj=g/f.real, saldo=orc-g;
+  const ge=Math.round(uso*100)>100?['r','sem saldo']:hj>pt?['m','acima da meta']:['v','dentro da meta'];
+  const nm=function(a){ return a.map(function(x){return _enEsc(x.nome);}).join(', '); }, z=l.filter(function(x){return x.e[0]==='z';}), ss=l.filter(function(x){return x.e[0]==='r';});
+  const mes=_CMV_MESES_NOME[+_cmv.mes.split('-')[1]-1].toLowerCase(), atual=_cmv.mes===_cmvHojeIso().slice(0,7), pl=function(e){ return '<span class="pl '+e[0]+'">'+e[1]+'</span>'; };
+  const it=function(a,b){ return '<div><dt>'+a+'</dt><dd>'+b+'</dd></div>'; };
+  const w=div('cmp');
+  w.innerHTML='<h3>CMC de '+mes+(atual?', posição atual':', mês fechado')+'</h3><div class="top"><div><div class="big">'+P(hj)+' '+pl(ge)+'</div><div class="sub">de tudo que foi vendido'+(atual?' até agora':' no mês')+'. Meta de '+P(pt)+'</div></div><dl>'
+    +(atual?it('Se fechar o mês na projeção',P(g/f.proj)):'')+it('Orçamento de compras já usado',P(uso,0))
+    +(_SOCIO?it('Comprado no mês',R0(g))+it(saldo<0?'Passou do orçamento':(atual?'Ainda dá para comprar':'Sobrou do orçamento'),R0(Math.abs(saldo))):'')+'</dl></div>'
+    +'<p class="zz"><b>Setores zerados:</b> '+(z.length?nm(z)+'. Sem compra lançada no mês.':'nenhum, todos têm compra no mês.')+'</p><p class="zz"><b>Setores sem saldo:</b> '+(ss.length?nm(ss)+'. Já passaram do orçamento do mês.':'nenhum passou do orçamento.')+'</p>'
+    +'<div class="cs">'+l.map(function(x){ return '<div class="ct '+x.e[0]+'"><div class="l"><b>'+_enEsc(x.nome)+'</b>'+pl(x.e)+'</div><div class="l"><strong>'+P(x.hoje)+'</strong><span>meta '+P(x.pct)+'</span></div><div class="br"><i style="width:'+Math.min(100,100*x.uso).toFixed(1)+'%"></i></div><div class="l"><span>'+P(x.uso,0)+' do orçamento</span><span>'+(_SOCIO?(x.orc<x.v?'passou '+R0(x.v-x.orc):'resta '+R0(x.orc-x.v)):'')+'</span></div></div>'; }).join('')+'</div>'
+    +'<p class="sub" style="margin:10px 0 0">O número grande é a compra dividida pela venda; a barra é quanto do orçamento do mês já foi. O detalhe de cada setor está abaixo.</p>';
+  return w;
+}
 async function _cmvPlanLoad(mes,force){
   if(!force && _cmvPlanCache[mes]) return _cmvPlanCache[mes];
   const cfg=await _cmvPlanCfg(); _cmv.planCfg=cfg;
@@ -7276,6 +7313,7 @@ async function _cmvPlanLoad(mes,force){
     if(sv&&sv[0]&&sv[0].value){
       const j=JSON.parse(sv[0].value);
       if(j&&j.dias&&Object.keys(j.dias).length){
+        await _cmvVendaDia(j.dias,mes);
         const res={ok:true, dias:j.dias, dup:j.dup||[], nDias:Object.keys(j.dias).length, lidoEm:j.lidoEm?new Date(j.lidoEm):null, fonte:'sync'};
         _cmvPlanCache[mes]=res; return res;
       }
@@ -7342,7 +7380,7 @@ function _cmvPlanResumo(f,pctTot,gasto,titulo){
   const ating=f.metaTot>0?f.proj/f.metaTot:null;
   let h='<div style="background:#FAF6F0;border-radius:10px;padding:9px 11px;margin-top:9px;font-size:12px;color:var(--ts);line-height:1.55">'
     +'<b style="color:var(--tp)">'+_enEsc(titulo||'Faturamento projetado')+'</b> <span style="opacity:.6">· planilha METAS'+((_cmv.plan&&_cmv.plan.lidoEm)?(' · atualizada '+_cmv.plan.lidoEm.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'')+'</span><br>'
-    +'Executado ('+f.nReal+' dia'+(f.nReal===1?'':'s')+' que já passaram): <b>'+R(f.real)+'</b><br>'
+    +'Executado, com eventos ('+f.nReal+' dia'+(f.nReal===1?'':'s')+' que já passaram): <b>'+R(f.real)+'</b><br>'
     +'Meta dos dias que faltam ('+f.nResto+'): <b>'+R(f.resto)+'</b><br>'
     +'<span style="color:var(--v)">= Projeção: <b style="font-size:13.5px">'+R(f.proj)+'</b></span>'
     +(f.metaTot>0?' <span style="opacity:.7">· meta original '+R(f.metaTot)+(ating!=null?' ('+_cmvPct(ating)+')':'')+'</span>':'')
@@ -7438,6 +7476,7 @@ function _cmvRender(res,rows,desde,ate){
   let gastoCMC=0; cmcCats.forEach(function(c){ gastoCMC+=((byPlano[c.plano_id]&&byPlano[c.plano_id].total)||0); });
   const orcadoCMC=(fat!=null)?fat*pctTot:null;
 
+  if(diasPer>=ld){ const bp={}; Object.keys(byPlano).forEach(function(k){ bp[k]=byPlano[k].total; }); const pos=_cmvPosicao(bp,cmcCats,planF); if(pos) res.appendChild(pos); }
   const head=div(null,null,{style:'background:#fff;border:1px solid var(--rb);border-radius:14px;padding:14px 16px;margin-bottom:12px'});
   head.innerHTML='<div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ts);opacity:.7;font-weight:700">Total comprado no período</div><div style="font-family:Georgia,serif;font-size:26px;color:var(--v);font-weight:700">'+R(totalGeral)+'</div><div style="font-size:11.5px;color:var(--ts);opacity:.75">'+DBR(desde)+(desde!==ate?' a '+DBR(ate):'')+' · '+rows.length+' itens · '+nContas+' contas</div>';
   res.appendChild(head);
@@ -7641,6 +7680,7 @@ function _cmvRenderSemanas(res){
   const K=function(t){return '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ts);opacity:.7;font-weight:700">'+t+'</div>';};
   const V=function(t,st){return '<div style="font-weight:800;font-variant-numeric:tabular-nums;font-size:17px;'+(st||'')+'">'+t+'</div>';};
 
+  if(isMes){ const pos=_cmvPosicao(byP,cats,planM); if(pos) res.appendChild(pos); }
   const head=div(null,null,{style:'background:#fff;border:1px solid var(--rb);border-radius:14px;padding:14px 16px;margin-bottom:12px'});
   head.innerHTML='<div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ts);opacity:.7;font-weight:700">Total comprado · '+_enEsc(per.lbl)+'</div><div style="font-size:26px;color:var(--v);font-weight:800;font-variant-numeric:tabular-nums">'+R(totalGeral)+'</div><div style="font-size:11.5px;color:var(--ts);opacity:.75">'+DBR(per.de)+(per.de!==per.ate?' a '+DBR(per.ate):'')+' · '+srcRows.length+' itens</div>';
   res.appendChild(head);
