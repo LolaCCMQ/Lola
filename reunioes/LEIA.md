@@ -59,3 +59,5 @@ o mesmo card nos dois lugares. Mudar nome ou significado de campo aqui **quebra 
 - `@` nos campos da ata, ficha, comentário e pauta abre a equipe (`portal_equipe`). Quem é marcado entra em `responsaveis` (participam) e vê a ficha em "Você participa", na fila. Título guarda só o texto, sem @.
 - Dois aparelhos na mesma ata: `salva` só grava se `updated_at` for o que foi lido; senão `junta` une por assunto (vale a última edição de cada assunto).
 - O primeiro `@` do assunto ou do texto vira o responsável (`dono`) se ninguém foi escolhido; os demais participam. Escolha feita à mão nunca é trocada.
+- **Urgente**: `lola_assuntos.destaque` (marcado na ficha, na ata ou no formulário) ou prazo vencido, de hoje ou de amanhã. Aparece em bloco vermelho no topo da fila, do setor e de Todos, e em número na aba Fichas.
+- Registro com a tag `socias` não aparece em Fichas nem nas reuniões.
