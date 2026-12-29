@@ -56,7 +56,7 @@ function grupo(t,l,extra,vz){return l.length?'<h3 class="as-g">'+t+' <span>'+l.l
    Quem é marcado entra em "participam" da ficha. Só entra uma vez: se a pessoa for desmarcada, o texto não a traz de volta. */
 function rxNome(n){return new RegExp('(^|[^a-z0-9_@.])@'+norm(n).trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')+'(?![a-z0-9_])','g');}
 function porTam(){return TEAM.slice().sort(function(a,b){return b.length-a.length;});} /* "Bruna Intelecta" antes de "Bruna" */
-function citados(t){var s=norm(t),o=[];if(s.indexOf('@')<0)return o;porTam().forEach(function(n){var d=s.replace(rxNome(n),'$1 ');if(d!==s){o.push(n);s=d;}});return o;}
+function citados(t){var s=norm(t),o=[];if(s.indexOf('@')<0)return o;porTam().forEach(function(n){var p=s.search(rxNome(n));if(p>=0){o.push([p,n]);s=s.replace(rxNome(n),function(m,a){return a+' '.repeat(m.length-a.length);});}});return o.sort(function(a,b){return a[0]-b[0];}).map(function(x){return x[1];});}
 function men(t){return highlightMentions(esc(t||''));}
 /* título: tira quem foi marcado no fim; no meio da frase fica só o nome */
 function visivel(s){return String(s||'').replace(/[\u200B\u2060\uFEFF]/g,'');} /* o WhatsApp põe isso nas listas */
@@ -96,7 +96,10 @@ function acende(raiz,n){raiz.querySelectorAll('.pick .opt').forEach(function(o){
 function marca(c){
   var t=citados(c.value);if(!t.length)return;
   var art=c.closest('.as-item[data-it]'),o=art&&A.reu?it(art.dataset.it):c.closest('#fp')&&document.getElementById('nTit')?A.nv:null;
-  if(o){o.cit=o.cit||[];var novos=t.filter(function(n){return o.cit.indexOf(n)<0;});if(novos.length){o.cit=o.cit.concat(novos);soma(o.env,novos);novos.forEach(function(n){acende(art||document.getElementById('fp'),n);});if(art)guarda();}}
+  if(o){o.cit=o.cit||[];var novos=t.filter(function(n){return o.cit.indexOf(n)<0;});if(novos.length){o.cit=o.cit.concat(novos);soma(o.env,novos);novos.forEach(function(n){acende(art||document.getElementById('fp'),n);});
+    var sd=art?art.querySelector('label.pl-campo>select'):document.getElementById('nDono'); /* o primeiro citado vira o responsável, se ninguém foi escolhido */
+    if(art?!o.dono:(!sd.value||(!o.id&&!o.dm&&sd.value===o.d0))){o.dono=novos[0];o.dm=1;if(sd)sd.value=novos[0];}
+    if(art){art.querySelector('.as-itcab .as-lin').innerHTML=resumoIt(o);guarda();}}}
   /* citou na linha do que fazer e ainda não escolheu quem faz: já preenche */
   var q=null,cx=c.closest('.as-faz');
   if(cx&&art){q=cx.querySelectorAll('select')[1];var k=[].indexOf.call(art.querySelectorAll('.as-faz'),cx),e=o.ets[k];if(e&&(!e.resp||e.auto)){e.resp=t[0];e.auto=false;q.value=t[0];guarda();}}
@@ -192,7 +195,7 @@ function hist(id,tipo,texto,foto){return H.gravar(sb.from('lola_assunto_historic
 async function atual(){await load();await H.recarregar();}
 window.asRasc=function(id,v){A.rasc[id]=v;};
 window.asComentar=async function(id){var t=(A.rasc[id]||'').trim(),fi=document.getElementById('asFoto'),b=document.getElementById('asComB'),foto=null;if(!t&&!(fi&&fi.files[0])){toast('Escreva a atualização.');return;}if(b.disabled)return;b.disabled=true;
-  try{if(fi&&fi.files[0]){try{foto=await H.subirFoto(fi.files[0],'assuntos/'+id);}catch(e){toast('A foto não subiu: '+(e.message||e));return;}}if(await hist(id,'comentou',t,foto)){delete A.rasc[id];var q=citados(t);if(q.length){await envolver(id,q);await atual();}else await H.recarregar();}}finally{b.disabled=false;}};
+  try{if(fi&&fi.files[0]){try{foto=await H.subirFoto(fi.files[0],'assuntos/'+id);}catch(e){toast('A foto não subiu: '+(e.message||e));return;}}if(await hist(id,'comentou',t,foto)){delete A.rasc[id];var q=citados(t);if(q.length){var fc=ass(id);await envolver(id,q);if(fc&&!dono(fc)&&await H.gravar(sb.from('lola_assuntos').update({dono:q[0]}).eq('id',id)))await hist(id,'dono','Passou a responsabilidade para '+q[0]);await atual();}else await H.recarregar();}}finally{b.disabled=false;}};
 window.asFeita=async function(id){
   var e=et(id),v=!e.feita;if(v&&espera(e))return;
   if(!v&&!confirm('Reabrir esta etapa?'))return;
@@ -238,10 +241,10 @@ window.asSalvaPedido=async function(){
 };
 
 /* ---------- novo assunto / editar ---------- */
-window.asNovo=function(id,pre){var f=id?ass(id):null;A.nv=Object.assign(f?{id:f.id,titulo:titulo(f),dono:dono(f),env:arr(f.responsaveis).slice(),uni:arr(f.unidades)[0]||'',prazo:f.prazo?String(f.prazo).slice(0,10):'',desc:f.conteudo||''}:{titulo:'',dono:TEAM.find(function(t){return mesmo(t,eu());})||'',env:[],uni:'',prazo:'',desc:'',et:[]},pre||{});formNovo();};
+window.asNovo=function(id,pre){var f=id?ass(id):null,d0=TEAM.find(function(t){return mesmo(t,eu());})||'';A.nv=Object.assign(f?{id:f.id,titulo:titulo(f),dono:dono(f),env:arr(f.responsaveis).slice(),uni:arr(f.unidades)[0]||'',prazo:f.prazo?String(f.prazo).slice(0,10):'',desc:f.conteudo||''}:{titulo:'',dono:TEAM.find(function(t){return mesmo(t,eu());})||'',env:[],uni:'',prazo:'',desc:'',et:[],d0:d0},pre||{});formNovo();};
 function formNovo(){
   var n=A.nv,h=H.campo('Assunto','<input id="nTit" maxlength="200" value="'+esc(n.titulo)+'" placeholder="Ex.: Carnaval no MAC">')+H.campo('Responsável principal (uma pessoa)','<select id="nDono">'+H.opcoes([['','Escolha']].concat(TEAM),n.dono)+'</select>')
-    +'<div class="pl-campo"><span>Envolvidos</span><p class="as-exp as-arr">Toque no nome, ou digite @ na descrição.</p><div class="pick">'+TEAM.map(function(t,i){return '<span class="opt'+(n.env.some(function(x){return mesmo(x,t);})?' on':'')+'" onclick="asEnv('+i+')">'+esc(t)+'</span>';}).join('')+'</div></div>'
+    +'<div class="pl-campo"><span>Envolvidos</span><p class="as-exp as-arr">Toque no nome, ou digite @. O primeiro citado vira o responsável.</p><div class="pick">'+TEAM.map(function(t,i){return '<span class="opt'+(n.env.some(function(x){return mesmo(x,t);})?' on':'')+'" onclick="asEnv('+i+')">'+esc(t)+'</span>';}).join('')+'</div></div>'
     +'<div class="pl-2">'+H.campo('Unidade','<select id="nUni">'+H.opcoes([['','Todas']].concat(UNIDADES),n.uni)+'</select>')+H.campo('Prazo final','<input type="date" id="nPrazo" value="'+esc(n.prazo)+'">')+'</div>'+H.campo('Do que se trata','<textarea id="nDesc" rows="4" placeholder="O que está acontecendo e o que se espera. Use @ para marcar alguém">'+esc(n.desc)+'</textarea>');
   if(!n.id){h+='<div class="pl-sub">O que fazer, por setor</div><div class="pl-chips">'+Object.keys(MODELOS).map(function(m){return '<button class="pl-chip" onclick="asModelo(\''+m+'\')">'+m+'</button>';}).join('')+'</div>'
     +n.et.map(function(e,i){return '<div class="as-linha"><select id="ls'+i+'" aria-label="Setor">'+H.opcoes(SETORES,e.setor)+'</select><button onclick="asTiraLinha('+i+')" aria-label="Tirar etapa">'+ic('ph-x')+'</button><input id="lt'+i+'" class="tudo" value="'+esc(e.titulo)+'" placeholder="O que precisa ser feito" aria-label="O que precisa ser feito"><select id="lr'+i+'" aria-label="Quem">'+H.opcoes([['','Quem?']].concat(TEAM),e.resp||'')+'</select><input type="date" id="lp'+i+'" value="'+esc(e.prazo||'')+'" aria-label="Prazo">'+(i?'<label class="tudo"><input type="checkbox" id="la'+i+'" '+(e.seq?'checked':'')+'> Só começa depois da etapa anterior</label>':'')+'</div>';}).join('')
@@ -279,7 +282,7 @@ window.asDeData=function(){var d=S.ed,m={Menu:'Cozinha',Divulga:'Marketing',Comp
 var UNI={'Central':'Cozinha Central','Líderes CCMQ':'Lola CCMQ'};
 function doTipo(t,e){var f=ass(e.assunto_id);if(t==='Central')return arr(f.unidades).indexOf('Cozinha Central')>=0;if(t==='Líderes CCMQ')return arr(f.unidades).indexOf('Lola MAC')<0&&arr(f.unidades).indexOf('Cozinha Central')<0;return e.setor===t;}
 function daReuniao(t){return abertos().sort(function(a,b){return a.id-b.id;}).filter(function(f){return String(f.origem||'').indexOf('Reunião '+t)===0||etapas(f.id).some(function(e){return !e.feita&&(e.reuniao===t||(naVez(e)&&e.prazo&&e.prazo<=H.hoje()&&doTipo(t,e)));});});}
-function item(txt,x){var t=String(txt||'').trim(),env=citados(t),lim=semArroba(t);return Object.assign({id:uid(),pauta:null,aid:null,ant:false,titulo:lim.slice(0,200),ctx:lim.length>200?lim:'',dec:'',dono:'',env:env,cit:env.slice(),ets:[],feitos:{},fim:'andamento'},x||{});}
+function item(txt,x){var t=String(txt||'').trim(),env=citados(t),lim=semArroba(t);return Object.assign({id:uid(),pauta:null,aid:null,ant:false,titulo:lim.slice(0,200),ctx:lim.length>200?lim:'',dec:'',dono:env[0]||'',dm:1,env:env,cit:env.slice(),ets:[],feitos:{},fim:'andamento'},x||{});}
 function itemDe(f){return item('',{aid:f.id,ant:true,titulo:titulo(f),ctx:f.conteudo||'',dono:f.dono||'',env:[]});}
 function linhas(t){return visivel(t).split(/\n+/).map(function(l){return l.replace(/^\s*(?:[-•*–]|\d+[.)])\s*/,'').trim();}).filter(function(l){return l.length>2;});}
 function eLista(f){return f&&f.eh_tarefa&&!f.concluido&&!etapas(f.id).length&&(String(f.conteudo||'').match(/^\s*(?:[-•*–]|\d+[.)])\s*\S/gm)||[]).length>=3;}
@@ -333,21 +336,23 @@ function emReuniao(box){
   if(A.ata){var fe=A.at.find(function(x){return x.id===A.ata;});if(fe){A.reu=null;verAta(box,fe);return true;}A.ata=null;}
   var r=A.re.find(function(x){return x.tipo===S.reuniao&&x.status==='aberta';});if(!r){A.reu=null;return false;}A.reu=r;
   var c=r.conteudo;if(norma(c,r.tipo)){r._b={};guarda();}if(!r._b)base(r);
+  var fal=c.itens.filter(function(i){return !i.ant&&!i.dm;});if(fal.length){fal.forEach(function(i){i.dm=1;if(!i.dono&&(i.cit||[])[0]||!i.dono&&!i.cit&&i.env.length===1){i.dono=(i.cit||i.env)[0];}A.suj[i.id]=1;});guarda();}
   var ant=c.itens.filter(function(i){return i.ant;}),nov=c.itens.filter(function(i){return !i.ant;}),tem={};c.itens.forEach(function(i){if(i.pauta)tem[i.pauta]=1;});
   var cheg=H.pautasDe(r.tipo).filter(function(p){return !tem[p.id]&&!(c.fora||{})[p.id];}),velho=document.getElementById('itNovo'),txt=velho?velho.value:'';
   var h=H.topo('Ata: '+esc(r.tipo),H.comDia(r.data)+'. Uma pessoa escreve; tudo fica salvo sozinho.','<button class="btn btn-ghost btn-sm" onclick="asDescarta()">Cancelar reunião</button>');
   h+='<section class="pl-caixa as-reu"><h3>Quem está</h3><div class="pick">'+TEAM.map(function(t,i){return '<span class="opt'+(c.presentes.indexOf(t)>=0?' on':'')+'" onclick="asPres('+i+')">'+esc(t)+'</span>';}).join('')+'</div></section>';
   if(ant.length)h+='<h3 class="as-g">Fichas que continuam <span>'+ant.length+'</span></h3><p class="as-exp">Abra cada uma, marque o que foi feito e anote o que mudou.</p>'+ant.map(cartao).join('');
   h+='<h3 class="as-g">Assuntos de hoje <span>'+nov.length+'</span></h3><p class="as-exp">Cada assunto vira uma ficha separada quando a reunião encerrar.</p>'+nov.map(cartao).join('')
-    +'<div class="pl-caixa as-mais"><textarea id="itNovo" rows="2" placeholder="Escreva um assunto" aria-label="Novo assunto" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();asMaisItem();}">'+esc(txt)+'</textarea><button class="btn btn-primary btn-sm" style="width:auto" onclick="asMaisItem()">'+ic('ph-plus')+' Assunto</button><span class="as-exp">Use @ para marcar os envolvidos. Dá para colar uma lista: cada linha vira uma ficha.</span></div>';
+    +'<div class="pl-caixa as-mais"><textarea id="itNovo" rows="2" placeholder="Escreva um assunto" aria-label="Novo assunto" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();asMaisItem();}">'+esc(txt)+'</textarea><button class="btn btn-primary btn-sm" style="width:auto" onclick="asMaisItem()">'+ic('ph-plus')+' Assunto</button><span class="as-exp">O @ citado vira o responsável. Dá para colar uma lista: cada linha vira uma ficha.</span></div>';
   if(cheg.length)h+='<div class="pl-aviso calmo"><span>'+H.pl(cheg.length,'assunto novo foi deixado','assuntos novos foram deixados')+' depois que a reunião começou.</span><button onclick="asTraz()">Trazer para a ata</button></div>';
   if(c.mesa&&c.mesa.length)h+='<section class="pl-caixa as-reu"><h3>Próximos 14 dias</h3><ul class="pl-ul">'+c.mesa.map(function(m){return '<li>'+esc(m)+'</li>';}).join('')+'</ul></section>';
   h+='<div class="pl-inicio"><button class="btn btn-primary" id="asEnc" style="width:auto" onclick="asEncerraReuniao()">Encerrar e gerar a ata</button><span>A ata fica com tudo e cada assunto ganha a sua ficha.</span></div>';
   box.innerHTML=h;return true;
 }
+function resumoIt(i){return [i.dono?esc(i.dono):'<span class="as-falta">sem responsável</span>',i.dec?'decisão anotada':'',i.ets.length?H.pl(i.ets.length,'coisa a fazer','coisas a fazer'):'',i.fim!=='andamento'?'<b>'+FIM[i.fim]+'</b>':''].filter(Boolean).join('<i>·</i>');}
 function cartao(i){
   var c=A.reu.conteudo,n=c.itens.indexOf(i)+1,ab=A.it===i.id,f=i.aid&&ass(i.aid),pend=f?etapas(i.aid).filter(function(e){return !e.feita;}):[],q="'"+i.id+"'";
-  var res=[i.dono?esc(i.dono):'<span class="as-falta">sem responsável</span>',i.dec?'decisão anotada':'',i.ets.length?H.pl(i.ets.length,'coisa a fazer','coisas a fazer'):'',i.fim!=='andamento'?'<b>'+FIM[i.fim]+'</b>':''].filter(Boolean).join('<i>·</i>');
+  var res=resumoIt(i);
   var h='<article class="as-item'+(ab?' ab':'')+'" data-it="'+i.id+'"><button class="as-itcab" aria-expanded="'+ab+'" onclick="asIt('+q+')"><span class="as-num">'+n+'</span><span class="pl-mio"><strong>'+esc(i.titulo)+'</strong><span class="as-lin">'+res+'</span></span>'+ic(ab?'ph-caret-up':'ph-caret-down')+'</button>';
   if(!ab)return h+'</article>';
   function area(k,rot,ph,v){return '<label class="pl-campo"><span>'+rot+'</span><textarea rows="2" placeholder="'+ph+'" oninput="asItv('+q+',\''+k+'\',this.value)">'+esc(v||'')+'</textarea></label>';}
@@ -358,7 +363,7 @@ function cartao(i){
   h+=area('dec',i.ant?'O que foi conversado e decidido hoje':'O que foi decidido','A decisão, em uma ou duas frases. Use @ para marcar alguém',i.dec);
   h+='<div class="pl-campo"><span>O que fazer</span>'+i.ets.map(function(e,k){return '<div class="as-faz"><input class="oq" value="'+esc(e.titulo||'')+'" placeholder="O que precisa ser feito" aria-label="O que precisa ser feito" oninput="asItE('+q+','+k+',\'titulo\',this.value)"><button onclick="asItX('+q+','+k+')" aria-label="Tirar">'+ic('ph-x')+'</button><label>Setor<select onchange="asItE('+q+','+k+',\'setor\',this.value)">'+H.opcoes(SETORES,e.setor)+'</select></label><label>Quem<select onchange="asItE('+q+','+k+',\'resp\',this.value)">'+H.opcoes([['','Escolha']].concat(TEAM),e.resp||'')+'</select></label><label>Até quando<input type="date" value="'+esc(e.prazo||'')+'" onchange="asItE('+q+','+k+',\'prazo\',this.value)"></label></div>';}).join('')+'<div class="as-acoes"><button class="btn btn-ghost btn-sm" onclick="asItM('+q+')">'+ic('ph-plus')+' '+(i.ets.length?'Mais uma':'Combinar algo')+'</button></div></div>';
   h+='<label class="pl-campo"><span>Responsável pela ficha (uma pessoa)</span><select onchange="asItD('+q+',this.value)">'+H.opcoes([['','Escolha']].concat(TEAM),i.dono||'')+'</select></label>';
-  h+='<div class="pl-campo"><span>Quem mais participa</span><p class="as-exp as-arr">Toque no nome, ou digite @ em qualquer campo deste assunto.</p><div class="pick">'+TEAM.map(function(t,k){return '<span class="opt'+(i.env.indexOf(t)>=0?' on':'')+'" onclick="asItP('+q+','+k+')">'+esc(t)+'</span>';}).join('')+'</div></div>';
+  h+='<div class="pl-campo"><span>Quem mais participa</span><p class="as-exp as-arr">Toque no nome, ou digite @ em qualquer campo. O primeiro citado vira o responsável.</p><div class="pick">'+TEAM.map(function(t,k){return '<span class="opt'+(i.env.indexOf(t)>=0?' on':'')+'" onclick="asItP('+q+','+k+')">'+esc(t)+'</span>';}).join('')+'</div></div>';
   h+='<div class="pl-campo"><span>Como ficou</span><div class="as-modos">'+Object.keys(FIM).map(function(k){return '<button class="'+(i.fim===k?'on':'')+'" onclick="asItF('+q+',\''+k+'\')">'+FIM[k]+'</button>';}).join('')+'</div></div>';
   h+='<div class="as-acoes"><button class="btn btn-primary btn-sm" onclick="asProx('+q+')">Próximo assunto</button>'+(f?'<button class="btn btn-ghost btn-sm" onclick="asAbrir('+(+i.aid)+')">Abrir a ficha</button>':'')+'<button class="btn btn-ghost btn-sm" onclick="asTiraItem('+q+')">Tirar da ata</button></div></div>';
   return h+'</article>';
@@ -461,7 +466,7 @@ function atasDe(t){
   return h;
 }
 /* ---------- texto antigo com vários assuntos: vira ata + fichas ---------- */
-window.asSeparar=function(id){var f=ass(id);if(!f)return;A.sep=id;H.abrir('Separar em fichas',esc(titulo(f)),'<p class="as-exp">Uma linha por assunto. Corrija, junte ou apague linhas antes de criar.</p>'+H.campo('Assuntos','<textarea id="spTx" rows="12">'+esc(linhas(f.conteudo).join('\n'))+'</textarea>')+'<div class="pl-2">'+H.campo('Reunião','<select id="spTp">'+H.opcoes(REUS,/l[ií]der/i.test(titulo(f))?'Líderes CCMQ':S.reuniao)+'</select>')+H.campo('Data','<input type="date" id="spDt" value="'+esc(String(f.data||H.hoje()).slice(0,10))+'">')+'</div><p class="as-exp">Quem estiver marcado com @ entra como participante. O responsável de cada ficha fica para vocês definirem. O texto original continua guardado como a ata.</p>','<button class="btn btn-primary btn-sm" id="spB" style="width:auto" onclick="asSeparaJa()">Criar ata e fichas</button>');};
+window.asSeparar=function(id){var f=ass(id);if(!f)return;A.sep=id;H.abrir('Separar em fichas',esc(titulo(f)),'<p class="as-exp">Uma linha por assunto. Corrija, junte ou apague linhas antes de criar.</p>'+H.campo('Assuntos','<textarea id="spTx" rows="12">'+esc(linhas(f.conteudo).join('\n'))+'</textarea>')+'<div class="pl-2">'+H.campo('Reunião','<select id="spTp">'+H.opcoes(REUS,/l[ií]der/i.test(titulo(f))?'Líderes CCMQ':S.reuniao)+'</select>')+H.campo('Data','<input type="date" id="spDt" value="'+esc(String(f.data||H.hoje()).slice(0,10))+'">')+'</div><p class="as-exp">O primeiro @ de cada linha vira o responsável; os outros participam. O texto original continua guardado como a ata.</p>','<button class="btn btn-primary btn-sm" id="spB" style="width:auto" onclick="asSeparaJa()">Criar ata e fichas</button>');};
 window.asSeparaJa=async function(){
   var f=ass(A.sep),l=linhas(val('spTx')),t=val('spTp'),d=val('spDt'),b=document.getElementById('spB');if(!l.length||!d||b.disabled)return;b.disabled=true;b.textContent='Criando…';
   try{var c={presentes:[],mesa:[],itens:l.map(function(x){return item(x);})},ok=true;

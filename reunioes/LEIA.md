@@ -58,3 +58,4 @@ o mesmo card nos dois lugares. Mudar nome ou significado de campo aqui **quebra 
 - O texto da ata não leva `@Nome`, porque o caminho antigo criaria tarefas repetidas.
 - `@` nos campos da ata, ficha, comentário e pauta abre a equipe (`portal_equipe`). Quem é marcado entra em `responsaveis` (participam) e vê a ficha em "Você participa", na fila. Título guarda só o texto, sem @.
 - Dois aparelhos na mesma ata: `salva` só grava se `updated_at` for o que foi lido; senão `junta` une por assunto (vale a última edição de cada assunto).
+- O primeiro `@` do assunto ou do texto vira o responsável (`dono`) se ninguém foi escolhido; os demais participam. Escolha feita à mão nunca é trocada.
