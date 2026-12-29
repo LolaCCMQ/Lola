@@ -774,8 +774,8 @@
   .home-group-title{font-family:'Manrope',sans-serif;font-weight:800;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#b79a8e;margin:0 2px 12px;display:flex;align-items:center;gap:12px}
   .home-group-title::after{content:"";flex:1;height:1px;background:#ece3d9}
   .home-group.favs .home-group-title{color:#c99a33}
-  .app-grid{grid-template-columns:repeat(2,1fr);gap:12px}
-  @media(max-width:640px){.app-grid{grid-template-columns:1fr;gap:10px}}
+  .app-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  @media(max-width:640px){.app-grid{grid-template-columns:minmax(0,1fr);gap:10px}}
   .home-apps .app-card{display:flex;flex-direction:row;align-items:center;text-align:left;gap:13px;background:#fff;border:1px solid #ece3d9!important;border-radius:16px!important;padding:13px 14px;box-shadow:0 1px 2px rgba(42,26,23,.05)!important;transition:border-color .16s, box-shadow .16s}
   .home-apps .app-card:hover{transform:none;border-color:#f0d9cf!important;box-shadow:0 12px 26px -18px rgba(42,26,23,.30)!important}
   .home-apps .app-tile{width:44px;height:44px;border-radius:13px;font-size:22px}
@@ -858,6 +858,8 @@
       </div>
       <div class="sb-section">
         <span class="sb-label">Aplicativos</span>
+        <!-- 29/12 (Mahara): Painel do Lola. Nasce escondido; painelAcesso() mostra só para quem está liberado (painel/LEIA.md) -->
+        <button class="nav-item" id="navPainelLola" data-menu-free="painel_lola" style="display:none" onclick="location.href='/painel/'"><span class="ni"><i class="ph-duotone ph-gauge"></i></span><span class="nl">Painel do Lola</span></button>
         <button class="nav-item" data-mod="tarefas" data-menu="tarefas" onclick="switchModule('tarefas')"><span class="ni"><i class="ph-duotone ph-clipboard-text"></i></span><span class="nl">Reuniões & Tarefas</span></button>
         <button class="nav-item" data-mod="chat" onclick="abrirChat()"><span class="ni"><i class="ph-duotone ph-chat-circle"></i></span><span class="nl">Chat da Equipe</span><span class="nav-badge" id="chatNavBadge" style="display:none">0</span></button>
         <button class="nav-item" data-mod="diario" data-menu="diario" onclick="switchModule('diario')"><span class="ni"><i class="ph-duotone ph-notebook"></i></span><span class="nl">Diário de Gerentes</span></button>
@@ -1037,6 +1039,7 @@ function applyMenuPerms(){
    a cor sólida (col) com símbolo branco. bg ficou sem uso na home, mas outras telas leem. */
 var HOME_APPS=[
   {g:'Operação', items:[
+    {m:'painel_lola', label:'Painel do Lola', d:'Metas, vendas e custos da semana', icon:'gauge', col:'#A82A2A', bg:'#F7E7E7'}, /* 29/12 (Mahara) */
     {m:'tarefas', label:'Reuniões & Tarefas', d:'Pauta, follow-ups e pendências', icon:'clipboard-text', col:'#C4622D', bg:'#FBEDE3'},
     {m:'diario', label:'Diário de Gerentes', d:'Registro diário do turno', icon:'notebook', col:'#5A7D2C', bg:'#EEF2E2'},
     {m:'doc_escala', label:'Escala', d:'Turnos e folgas da equipe', icon:'calendar-dots', col:'#2C5AA0', bg:'#E6EEF8'},
@@ -1068,6 +1071,19 @@ var HOME_APPS=[
     /* 19/07: RH e Usuários saíram da home (moram no /adm, só admin); Avaliações subiu pra Operação */
   ]}
 ];
+/* Quem vê o atalho do Painel: admin do portal (entra com o login do /adm) e quem está em lola_painel_portal.
+   Quem decide o que cada um enxerga é o próprio painel; aqui só some o atalho de quem não entraria. */
+async function painelAcesso(){
+  var u=window.__portalUser,n=document.getElementById('navPainelLola'); if(!u||!n) return;
+  function mostra(v){ if(window.__portalUser!==u) return; n.style.display=v?'':'none'; try{ renderHomeApps(); }catch(_){} }
+  if(u.role==='admin'){ mostra(true); return; }
+  var k='lola_painel_ok_'+u.id; try{ if(localStorage.getItem(k)) mostra(true); }catch(_){}
+  try{
+    var r=await fetch(PORTAL_URL+'/rest/v1/rpc/painel_lola_portal',{method:'POST',headers:{'Content-Type':'application/json','apikey':PORTAL_KEY,'Authorization':'Bearer '+PORTAL_KEY},body:JSON.stringify({p_user:u.id})});
+    if(!r.ok) return; var d=await r.json(),ok=!!d&&!d.erro; mostra(ok);
+    try{ if(ok) localStorage.setItem(k,'1'); else localStorage.removeItem(k); }catch(_){}
+  }catch(e){}
+}
 var FAVS=[];
 var APP_BY_MENU={}; HOME_APPS.forEach(function(g){g.items.forEach(function(a){ if(!APP_BY_MENU[a.m]) APP_BY_MENU[a.m]=a; });});
 /* data-menu-free = item sempre visível (não passa por permissões) */
@@ -2897,6 +2913,7 @@ function startPortal(){
     el.style.display=userCan(el.getAttribute('data-minrole'))?'':'none';
   });
   if(typeof applyMenuPerms==='function')applyMenuPerms();
+  try{ painelAcesso(); }catch(e){}
   try{ loadFavs(); }catch(e){}
   try{
     if(typeof TEAM!=='undefined'){

@@ -11,3 +11,4 @@
 - Evento já somado no Executado (ex.: 03/12) não é somado de novo; lançado só na coluna de evento (ex.: 21/12), é somado.
 - Custo da mercadoria: notas de fornecedor + Pedidos à Central prontos ou recebidos.
 - Falta: ranking por atendente e vendas por hora (relatório do Bitbar), custo da equipe, reservas, MAC e Central.
+- 29/12/2026: atalho no portal (menu e Acesso rápido, `painelAcesso()` no `index.html`). Aparece para admin e para quem está em `lola_painel_portal`; incluir a pessoa na tabela já libera o atalho.
