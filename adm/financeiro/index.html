@@ -893,17 +893,19 @@ function openMultiEdit(){
     <div class="hint">Mude a categoria, o mês de competência, ou os dois ao mesmo tempo — vale para os ${ids.length} selecionados.</div>
     <div class="fld"><label>Categoria</label><select id="meCat">${catOpts}</select></div>
     <div class="fld"><label>Competência</label><select id="meComp">${compOpts}</select></div>
+    <label style="display:flex;align-items:center;gap:10px;margin:4px 0 14px;font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="meConc" checked style="width:20px;height:20px;accent-color:#A82A2A"> Conciliar também</label>
     <button class="btn p" id="meGo"><i class="ph-duotone ph-check"></i> Aplicar aos ${ids.length}</button>`);
   $('#meGo').onclick=async()=>{
     const catRaw=$('#meCat').value, comp=$('#meComp').value;
     const body={};
     if(catRaw==='__none') body.category=null; else if(catRaw) body.category=catRaw;
     if(comp) body.competencia=comp;
-    if(!Object.keys(body).length){ toast('Escolha categoria e/ou mês'); return; }
+    if($('#meConc')&&$('#meConc').checked) body.conciliado=true;   // 31/12 (Bianca): concilia junto, sem re-selecionar
+    if(!Object.keys(body).length){ toast('Escolha categoria, mês ou conciliar'); return; }
     try{ for(let i=0;i<ids.length;i+=50){const ch=ids.slice(i,i+50);
         await api(`financeiro_lancamentos?id=in.(${ch.join(',')})`,{method:'PATCH',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify(body)});}
-      ids.forEach(id=>{const l=ST.lanc.find(x=>x.id===id);if(l){ if('category'in body)l.category=body.category; if('competencia'in body)l.competencia=body.competencia; }});
-      const msg=[('category'in body)?'categoria':null, ('competencia'in body)?compLabel(body.competencia):null].filter(Boolean).join(' + ');
+      ids.forEach(id=>{const l=ST.lanc.find(x=>x.id===id);if(l){ if('category'in body)l.category=body.category; if('competencia'in body)l.competencia=body.competencia; if(body.conciliado)l.conciliado=true; }});
+      const msg=[('category'in body)?'categoria':null, ('competencia'in body)?compLabel(body.competencia):null, body.conciliado?'conciliado':null].filter(Boolean).join(' + ');
       ST.sel.clear(); closeSheet(); toast(ids.length+' → '+msg); renderAll(); updateSelBar();
     }catch(e){ toast('Erro: '+e.message); }
   };
