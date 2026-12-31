@@ -202,6 +202,10 @@ section.view{display:none} section.view.on{display:block}
 #toast{position:fixed;bottom:82px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--ink);color:#fff;
   padding:11px 18px;border-radius:12px;font-size:13px;z-index:9999;transition:.3s;opacity:0;pointer-events:none;max-width:88vw;text-align:center}
 #toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+#undoBtn{position:fixed;left:14px;bottom:90px;z-index:9998;align-items:center;gap:6px;background:#fff;color:var(--vinho);border:1.5px solid var(--vinho);
+  border-radius:999px;padding:9px 15px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12);font-family:inherit}
+#undoBtn:hover{background:var(--vinho);color:#fff}
+#undoBtn:disabled{opacity:.5;cursor:wait}
 .nfcard{background:#fff;border:1px solid var(--border);border-radius:var(--r-card);padding:12px 13px;margin-bottom:9px}
 .nfcard .r1{display:flex;justify-content:space-between;gap:8px}
 .nfcard .em{font-weight:600;font-size:13.5px;word-break:break-word}
@@ -382,6 +386,7 @@ section.view{display:none} section.view.on{display:block}
 <div class="ov" id="ov"></div>
 <div class="sheet" id="sheet"><div class="grip"></div><div id="sheetBody"></div></div>
 <div id="toast"></div>
+<button type="button" id="undoBtn" onclick="desfazerUltimo()" style="display:none"></button>
 
 <!-- print area -->
 <div id="printArea" style="display:none"></div>
@@ -464,6 +469,7 @@ function currentComp(){const d=new Date();return d.getFullYear()+'-'+String(d.ge
 function prevComp(c){const[y,m]=c.split('-').map(Number);const d=new Date(y,m-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 
 async function api(path,opt){ await lolaEnsure(); H=lolaHeaders(); // token do usuário sempre válido
+  if(opt && opt.method && opt.method.toUpperCase()!=='GET' && !UNDO.applying) await undoCapture(path,opt);   // guarda o "antes" p/ o botão Desfazer
   let lastErr;
   for(let attempt=0; attempt<3; attempt++){
     let r;
@@ -478,6 +484,90 @@ async function api(path,opt){ await lolaEnsure(); H=lolaHeaders(); // token do u
 /* 10/12: o servidor devolve no máximo 1000 linhas por pedido. O CCMQ já tem 4 mil+
    lançamentos e 1,2 mil notas, então tudo antes de ~29/10 ficava de fora (ex.: o VT de
    out/nov, pago no fim do mês anterior, sumia do Relatório). Agora busca em páginas. */
+/* ===== DESFAZER (31/12 · Bianca): cada clique que altera algo vira 1 passo; o botão ↶ (ou Ctrl+Z) volta o último ===== */
+const UNDO={stack:[],cur:null,novo:true,applying:false};
+document.addEventListener('pointerdown',e=>{ if(!(e.target&&e.target.closest&&e.target.closest('#undoBtn'))) UNDO.novo=true; },true);
+document.addEventListener('keydown',e=>{ if(e.key==='Enter') UNDO.novo=true;
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='z'||e.key==='Z')){ const t=e.target;
+    if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)) return;
+    e.preventDefault(); desfazerUltimo(); } },true);
+const UNDO_PK={financeiro_lancamentos:'id',financeiro_notas:'chave'};
+function _undoStep(){ if(UNDO.novo||!UNDO.cur){ UNDO.cur={ops:[],quando:Date.now()}; UNDO.stack.push(UNDO.cur); if(UNDO.stack.length>40) UNDO.stack.shift(); UNDO.novo=false; } return UNDO.cur; }
+async function _undoGet(q){ const r=await fetch(SB_URL+'/rest/v1/'+q,{headers:lolaHeaders()}); if(!r.ok) throw new Error('desfazer '+r.status); return r.json(); }
+const _undoIn=v=>'('+v.map(x=>'"'+encodeURIComponent(String(x).replace(/"/g,'\\"'))+'"').join(',')+')';
+async function undoCapture(path,opt){
+  const m=(opt.method||'GET').toUpperCase(); const i=path.indexOf('?'); const tab=i<0?path:path.slice(0,i), qs=i<0?'':path.slice(i+1);
+  if(!/^financeiro_(lancamentos|notas|nota_lanc|regras|apelidos)$/.test(tab)) return;
+  let body=null; try{ body=opt.body?JSON.parse(opt.body):null; }catch(e){}
+  const filt=qs.split('&').filter(x=>x && !/^(select|order|on_conflict|limit|offset)=/.test(x)).join('&');
+  try{
+    if(m==='PATCH' && body && !Array.isArray(body) && UNDO_PK[tab] && filt){
+      const pk=UNDO_PK[tab]; const keys=Object.keys(body);
+      const rows=await _undoGet(`${tab}?${filt}&select=${[pk,...keys.filter(k=>k!==pk)].join(',')}`);
+      if(rows.length) _undoStep().ops.push({t:'patch',tab,pk,rows,keys});
+    } else if(m==='POST' && tab==='financeiro_lancamentos' && body){
+      const arr=(Array.isArray(body)?body:[body]).filter(r=>r&&r.fitid&&r.unit);
+      // ignore-duplicates não mexe nas linhas que já existiam: só as NOVAS entram no desfazer
+      const novos=[]; const porUnit={}; arr.forEach(r=>(porUnit[r.unit]=porUnit[r.unit]||[]).push(r.fitid));
+      for(const u of Object.keys(porUnit)){
+        const ja=new Set((await _undoGet(`financeiro_lancamentos?unit=eq.${encodeURIComponent(u)}&fitid=in.${_undoIn(porUnit[u])}&select=fitid`)).map(x=>x.fitid));
+        porUnit[u].filter(f=>!ja.has(f)).forEach(f=>novos.push({unit:u,fitid:f})); }
+      if(novos.length) _undoStep().ops.push({t:'insLanc',rows:novos});
+    } else if(m==='POST' && tab==='financeiro_nota_lanc' && body){
+      const arr=(Array.isArray(body)?body:[body]).filter(r=>r&&r.nota_chave&&r.lanc_id);
+      const novos=[]; for(const r of arr){ const ja=await _undoGet(`financeiro_nota_lanc?nota_chave=eq.${encodeURIComponent(r.nota_chave)}&lanc_id=eq.${r.lanc_id}&select=lanc_id`); if(!ja.length) novos.push({nota_chave:r.nota_chave,lanc_id:r.lanc_id}); }
+      if(novos.length) _undoStep().ops.push({t:'insLink',rows:novos});
+    } else if(m==='DELETE' && tab==='financeiro_nota_lanc' && filt){
+      const rows=await _undoGet(`${tab}?${filt}&select=unit,nota_chave,lanc_id`);
+      if(rows.length) _undoStep().ops.push({t:'delLink',rows});
+    } else if(m==='POST' && (tab==='financeiro_regras'||tab==='financeiro_apelidos') && body && !Array.isArray(body)){
+      const k=tab==='financeiro_regras'?['termo','category']:['termo','emitente'];
+      const q=k.map(c=>`${c}=eq.${encodeURIComponent(body[c]??'')}`).join('&');
+      const ja=await _undoGet(`${tab}?${q}&select=id`); if(!ja.length) _undoStep().ops.push({t:'insAux',tab,q});
+    }
+  }catch(e){ console.warn('Desfazer: não consegui guardar o estado anterior',e); }
+  undoBtnRender();
+}
+function _undoDesc(st){
+  const nomes={category:'categoria',competencia:'competência',conciliado:'conciliação',note:'observação',amount:'valor',date:'data',memo:'descrição',ignorado:'exclusão/divisão',unit:'empresa',itens:'categorias dos produtos',categoria:'categoria da nota'};
+  const o=new Set(); let n=0;
+  st.ops.forEach(op=>{ if(op.t==='patch'){ op.keys.forEach(k=>o.add(nomes[k]||k)); if(op.tab==='financeiro_lancamentos') n+=op.rows.length; }
+    else if(op.t==='insLanc') o.add('divisão/novo lançamento'); else if(op.t==='insLink'||op.t==='delLink') o.add('nota associada'); else o.add('regra/apelido'); });
+  return [...o].slice(0,3).join(', ')+(n?` (${n} lançamento${n>1?'s':''})`:'');
+}
+function undoBtnRender(){
+  const b=document.getElementById('undoBtn'); if(!b) return;
+  const pas=UNDO.stack.filter(s=>s.ops.length);
+  if(!pas.length){ b.style.display='none'; return; }
+  const ult=pas[pas.length-1];
+  b.style.display='flex'; b.disabled=UNDO.applying;
+  b.innerHTML=`<i class="ph-duotone ph-arrow-counter-clockwise"></i> Desfazer${pas.length>1?` <span style="opacity:.6;font-weight:600">(${pas.length})</span>`:''}`;
+  b.title='Desfazer: '+_undoDesc(ult)+' — atalho Ctrl+Z';
+}
+async function desfazerUltimo(){
+  while(UNDO.stack.length && !UNDO.stack[UNDO.stack.length-1].ops.length) UNDO.stack.pop();
+  const st=UNDO.stack.pop(); if(UNDO.cur===st) UNDO.cur=null;
+  if(!st){ toast('Nada para desfazer'); undoBtnRender(); return; }
+  if(UNDO.applying){ UNDO.stack.push(st); return; }
+  const desc=_undoDesc(st);
+  UNDO.applying=true; undoBtnRender();
+  const P={'Prefer':'return=minimal'};
+  try{
+    for(const op of st.ops.slice().reverse()){
+      if(op.t==='patch'){ for(const r of op.rows){ const vals={}; op.keys.forEach(k=>vals[k]=(k in r)?r[k]:null);
+          await api(`${op.tab}?${op.pk}=eq.${encodeURIComponent(r[op.pk])}`,{method:'PATCH',headers:{...H,...P},body:JSON.stringify(vals)}); } }
+      else if(op.t==='insLanc'){ for(const r of op.rows){ await api(`financeiro_lancamentos?unit=eq.${encodeURIComponent(r.unit)}&fitid=eq.${encodeURIComponent(r.fitid)}`,{method:'PATCH',headers:{...H,...P},body:JSON.stringify({ignorado:true})}); } }
+      else if(op.t==='insLink'){ for(const r of op.rows){ await api(`financeiro_nota_lanc?nota_chave=eq.${encodeURIComponent(r.nota_chave)}&lanc_id=eq.${r.lanc_id}`,{method:'DELETE',headers:{...H,...P}}); } }
+      else if(op.t==='delLink'){ await api('financeiro_nota_lanc',{method:'POST',headers:{...H,'Prefer':'return=minimal,resolution=ignore-duplicates'},body:JSON.stringify(op.rows)}); }
+      else if(op.t==='insAux'){ await api(`${op.tab}?${op.q}`,{method:'DELETE',headers:{...H,...P}}); }
+    }
+    UNDO.applying=false;
+    await Promise.all([loadLanc(),loadNotas(),loadLinks()]); if(typeof closeSheet==='function') closeSheet(); renderAll();
+    toast('Desfeito: '+desc);
+  }catch(e){ UNDO.applying=false; toast('Não consegui desfazer tudo: '+e.message);
+    try{ await Promise.all([loadLanc(),loadNotas(),loadLinks()]); renderAll(); }catch(_){} }
+  finally{ UNDO.applying=false; UNDO.novo=true; undoBtnRender(); }
+}
 async function apiAll(path){ const PG=1000; let out=[];
   for(let off=0; off<200000; off+=PG){
     const pg=await api(path+(path.includes('?')?'&':'?')+'limit='+PG+'&offset='+off);
