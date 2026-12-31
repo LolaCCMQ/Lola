@@ -1409,7 +1409,9 @@ function sobraDoLanc(lancId){
 }
 /* pergunta do que é a sobra e separa num lançamento próprio. Retorna true se abriu. */
 function openDiferenca(lancId){
-  const d=sobraDoLanc(lancId); if(!d || d.dif<=0.01) return false;
+  const d=sobraDoLanc(lancId); if(!d) return false;
+  if(d.dif < -0.01) return openFaltaNota(d);   /* 31/12 (Bianca): pagamento MENOR que a nota também tem que perguntar o porquê */
+  if(d.dif<=0.01) return false;
   const {l,soma,mag,dif}=d;
   const quick=CATS_DIF.filter(([id])=>ST.planoById[id]);
   openSheet(`<h3>Sobra de ${brl(dif)}</h3>
@@ -1420,11 +1422,52 @@ function openDiferenca(lancId){
     </div>
     <div class="fld"><label>Ou escolha outra categoria</label>${catSelectHTML(quick[0]?quick[0][0]:null)}</div>
     <button class="btn p" id="difGo"><i class="ph-duotone ph-scissors"></i> Separar a diferença</button>
-    <button class="btn g" id="difNo" style="margin-top:8px">Não separar — deixar tudo junto</button>`);
+    <button class="btn g" id="difNo" style="margin-top:8px">Não separar — deixar tudo junto</button>
+    <button class="btn g" id="difErr" style="margin-top:8px;color:var(--neg)"><i class="ph-duotone ph-link-break"></i> Associei a nota errada — desfazer</button>`);
+  $('#difErr').onclick=()=>desfazerAssociacao(l, d.chs);
   $$('#sheetBody .difq').forEach(b=>b.onclick=()=>aplicarDiferenca(l,soma,dif,b.dataset.q));
   $('#difGo').onclick=()=>{ const s=$('#sheetBody .pCat'); aplicarDiferenca(l,soma,dif,(s&&s.value)||null); };
   $('#difNo').onclick=()=>closeSheet();
   return true;
+}
+/* Pagamento MENOR que a(s) nota(s): pergunta por quê (parcial, desconto, devolução ou nota errada) */
+function openFaltaNota(d){
+  const {l,chs,soma,mag}=d;
+  // outros pagamentos já ligados às mesmas notas (parcelas) entram na conta
+  const outros=[...new Set(chs.flatMap(ch=>pagsDaNota(ch)).map(String))].filter(id=>id!==String(l.id))
+    .map(id=>ST.lanc.find(x=>String(x.id)===id)).filter(Boolean);
+  const pagoOutros=+outros.reduce((s,x)=>s+Math.abs(+x.amount||0),0).toFixed(2);
+  const falta=+(soma-mag-pagoOutros).toFixed(2);
+  if(falta<=0.01) return false;   // as outras parcelas já fecham a nota
+  const bt=(id,ic,txt,extra)=>`<button type="button" class="btn g" id="${id}" style="min-height:44px;justify-content:flex-start${extra||''}"><i class="ph-duotone ${ic}"></i> ${txt}</button>`;
+  openSheet(`<h3>Pagamento menor que a nota</h3>
+    <div class="hint">Pagamento ${brl(-mag)} · Nota(s) ${brl(-soma)}${pagoOutros?` · outros pagamentos ${brl(-pagoOutros)}`:''}</div>
+    <div class="note" style="font-size:12px">Faltam <b>${brl(falta)}</b> para fechar a nota. Por que o valor é diferente?</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:6px">
+      ${bt('ftParc','ph-stack','Pagamento parcial — o resto sai em outro pagamento')}
+      ${bt('ftDesc','ph-tag','Desconto / abatimento do fornecedor')}
+      ${bt('ftDev','ph-arrow-u-up-left','Devolução ou produto não entregue')}
+      ${bt('ftErr','ph-link-break','Associei a nota errada — desfazer',';color:var(--neg)')}
+    </div>`);
+  const anota=async(txt)=>{ const nt=((l.note||'').trim()?l.note.trim()+' · ':'')+txt;
+    try{ await api(`financeiro_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify({note:nt})}); l.note=nt; }
+    catch(e){ toast('Erro: '+e.message); return; }
+    closeSheet(); toast('Anotado: '+txt); renderLanc(); };
+  $('#ftParc').onclick=()=>anota(`Pagamento parcial da nota — faltam ${brl(falta)}`);
+  $('#ftDesc').onclick=()=>anota(`Desconto/abatimento de ${brl(falta)} na nota`);
+  $('#ftDev').onclick=()=>anota(`Devolução/produto não entregue: ${brl(falta)} a menos que a nota`);
+  $('#ftErr').onclick=()=>desfazerAssociacao(l, chs);
+  return true;
+}
+/* desfaz a associação recém-feita (nota errada): tira o vínculo, volta a competência e reabre a busca */
+async function desfazerAssociacao(l, chs){
+  try{ for(const ch of chs){ await unlinkNotaLanc(ch,l.id); }
+    if(l._compAntes && l._compAntes!==l.competencia){
+      await api(`financeiro_lancamentos?id=eq.${l.id}`,{method:'PATCH',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify({competencia:l._compAntes})});
+      l.competencia=l._compAntes; }
+  }catch(e){ toast('Erro ao desfazer: '+e.message); return; }
+  closeSheet(); toast('Associação desfeita'); renderNotas(); renderLanc();
+  openLinkPagamento(l.id, true);
 }
 async function aplicarDiferenca(l,soma,dif,catDif){
   const sign=(+l.amount<0)?-1:1, baseFit=l.fitid||('dif'+l.id);
@@ -1995,7 +2038,7 @@ function openLinkNota(chave){
     if(difIds.length && !confirm(`${difIds.length} pagamento(s) parecem de fornecedor diferente da nota. Associar mesmo assim?`)) return;
     try{ for(const id of sel){ await linkNotaLanc(chave,id); } }
     catch(e){ toast('Não deu pra associar (verifique a conexão e tente de novo): '+e.message); renderNotas(); renderLanc(); return; }
-    let comp=null; for(const id of sel){ const c=await syncCompDaNota(id).catch(()=>null); if(c) comp=c; }
+    let comp=null; for(const id of sel){ const lx=ST.lanc.find(x=>String(x.id)===String(id)); if(lx) lx._compAntes=lx.competencia; const c=await syncCompDaNota(id).catch(()=>null); if(c) comp=c; }
     if(difIds.length && confirm(`Criar apelido pra SEMPRE reconhecer esse(s) pagamento(s) como "${(n.emitente||'').slice(0,40)}"?`)){
       for(const id of difIds){ const l=ST.lanc.find(x=>String(x.id)===String(id)); if(l) await salvarApelido(splitFornecedor(l.memo).disp, n.emitente); } }
     const qtd=sel.size, unico=qtd===1?[...sel][0]:null;
@@ -2035,6 +2078,9 @@ function openLinkPagamento(lancId, forcePicker){
     const sobraHint = (sb && sb.dif>0.01)
       ? `<div class="note" style="font-size:12px"><i class="ph-duotone ph-warning"></i> O pagamento é <b>${brl(sb.dif)}</b> maior que a(s) nota(s) — tarifa, juros ou frete?</div>
          <button class="btn o difOpen" style="margin-top:8px"><i class="ph-duotone ph-scissors"></i> Separar a diferença (${brl(sb.dif)})</button>`
+      : (sb && sb.dif<-0.01)
+      ? `<div class="note" style="font-size:12px"><i class="ph-duotone ph-warning"></i> O pagamento é <b>${brl(-sb.dif)}</b> menor que a(s) nota(s) — parcial, desconto ou nota errada?</div>
+         <button class="btn o difOpen" style="margin-top:8px"><i class="ph-duotone ph-question"></i> Explicar a diferença (${brl(-sb.dif)})</button>`
       : '';
     openSheet(`<h3>Nota(s) da conta</h3><div class="hint">${esc((l.memo||'').slice(0,44))} · ${brl(+l.amount)}</div>
       ${notasHTML}${sobraHint}
@@ -2169,6 +2215,7 @@ function openLinkPagamento(lancId, forcePicker){
       if(confirm(`Criar apelido pra SEMPRE reconhecer "${termo}" como esse(s) fornecedor(es)?`)){
         for(const ch of difChs){ const nn=notaObj(ch); if(nn) await salvarApelido(termo, nn.emitente); } } }
     const n=sel.size;
+    l._compAntes=l.competencia;   // p/ poder desfazer se a nota estiver errada
     const comp=await syncCompDaNota(lancId);
     closeSheet(); toast(n+' nota(s) associada(s)'+(comp?' · competência '+compLabel(comp):'')); renderNotas(); renderLanc();
     // várias notas num pagamento só: normalmente cada uma tem sua categoria
